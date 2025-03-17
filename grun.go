@@ -352,6 +352,7 @@ func getDirectoryCommand(directory string, commands *commandHistoryMap) (Command
 			latestCommand = cmd
 		}
 	}
+	latestCommand.dir = directory
 
 	return latestCommand, nil
 }
@@ -482,7 +483,7 @@ func executeShellCommand(command Command, verbose bool) {
 	}
 
 	if err := cmd.Run(); err != nil {
-		log.Fatal(err)
+		log.Fatalf("error executing command: %v", err)
 	}
 }
 
@@ -788,6 +789,7 @@ func main() {
 		fmt.Printf("err: %v\n", err)
 		return
 	}
+	fmt.Printf("command: %v\n", command.dir)
 
 	processCommand(config, command, *verbose)
 
