@@ -115,12 +115,12 @@ func (c *Config) ReadHistory() *commandHistoryMap {
 			c.history = &commandHistoryMap{}
 			return c.history
 		}
-		log.Fatalf("cannot read grun last file: %v", err)
+		log.Fatalf("cannot read history: %v", err)
 	}
 
 	err = json.Unmarshal(f, &c.history)
 	if err != nil {
-		log.Fatalf("cannot unmarshal grun lastCommandsMap: %v", err)
+		log.Fatalf("cannot unmarshal history: %v", err)
 	}
 
 	return c.history
@@ -130,12 +130,12 @@ func (c *Config) ReadHistory() *commandHistoryMap {
 func (c *Config) SaveHistory() {
 	data, err := json.MarshalIndent(c.history, "", "    ")
 	if err != nil {
-		log.Fatalf("cannot marshal lastCommandsMap: %v", err)
+		log.Fatalf("cannot marshal history: %v", err)
 	}
 
 	err = os.WriteFile(c.HistoryFilePath, data, 0644)
 	if err != nil {
-		log.Println("error. failed to write last command: %w", err)
+		log.Println("error. failed to write history: %w", err)
 	}
 }
 
@@ -603,6 +603,8 @@ func resolveCommand(
 	dir, cmdStr, label string,
 	interactive bool,
 ) Command {
+	cmdStr = strings.TrimSpace(cmdStr)
+
 	for dir, cmds := range *config.history {
 		for _, cmd := range cmds {
 			if cmd.Label != "" && cmd.Label == cmdStr {
@@ -656,6 +658,9 @@ func main() {
 
 	flag.Usage = usage
 	flag.Parse()
+	flagArgs := strings.Join(flag.Args(), " ")
+
+	fmt.Printf("flag.Args(): %v\n", flag.Args())
 
 	defaultConfig, err := embeddedConfig.ReadFile(CONFIG_FILE_NAME)
 	if err != nil {
@@ -670,12 +675,12 @@ func main() {
 		log.Fatal(err)
 	}
 
-	var output string
+	var outputTempDir string
 
 	if *outputDirCmd != "" {
-		output = *outputDirCmd
+		outputTempDir = *outputDirCmd
 	} else {
-		output = config.TempDir
+		outputTempDir = config.TempDir
 	}
 
 	history := config.ReadHistory()
@@ -697,7 +702,7 @@ func main() {
 		os.Exit(0)
 
 	case *showTempDirCmd:
-		fmt.Printf("%s\n", output)
+		fmt.Printf("%s\n", outputTempDir)
 		os.Exit(0)
 
 	case *listTempFilesCmd:
@@ -726,7 +731,7 @@ func main() {
 		if !ok {
 			log.Fatalf("Invalid language: %s. Run grun -list-languages for more info.\n", ext)
 		}
-		file, err := createTempFile(lang, output, ext, *labelCmd)
+		file, err := createTempFile(lang, outputTempDir, ext, *labelCmd)
 		if err != nil {
 			log.Fatal(err)
 		}
@@ -750,7 +755,7 @@ func main() {
 		command := resolveCommand(
 			config,
 			cwd,
-			*addCmd,
+			*addCmd+" "+flagArgs,
 			*labelCmd,
 			*interactiveShell,
 		)
@@ -761,7 +766,7 @@ func main() {
 		command := resolveCommand(
 			config,
 			cwd,
-			*runCmd,
+			*runCmd+" "+flagArgs,
 			*labelCmd,
 			*interactiveShell,
 		)
@@ -789,7 +794,6 @@ func main() {
 		fmt.Printf("err: %v\n", err)
 		return
 	}
-	fmt.Printf("command: %v\n", command.dir)
 
 	processCommand(config, command, *verbose)
 
