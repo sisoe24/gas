@@ -41,11 +41,19 @@ func fileExists(path string) bool {
 	return true
 }
 
-func openEditor(file string) {
-	editor := os.Getenv("EDITOR")
-	if editor == "" {
-		log.Fatal("Cannot open file in editor. $EDITOR environment is not set")
+func getEnv(key, fallback string) string {
+	value := os.Getenv(key)
+	if value == "" {
+		value = os.Getenv(fallback)
+		if value == "" {
+			log.Fatalf("error: %s or %s not set.", key, fallback)
+		}
 	}
+	return value
+}
+
+func openEditor(file string) {
+  editor := getEnv("EDITOR", "GRUN_EDITOR")
 
 	cmd := exec.Command(editor, file)
 	cmd.Stdout = os.Stdout
@@ -64,13 +72,7 @@ func getShellConfig(command string, isInteractive bool) shellConfig {
 	var shellPath string
 	var cmdArgs []string
 
-	shellPath = os.Getenv("SHELL")
-	if shellPath == "" {
-		shellPath = os.Getenv("GRUN_SHELL")
-		if shellPath == "" {
-			log.Fatalln("Error: SHELL or GRUN_SHELL is not set. Windows: $env:GRUN_SHELL=(Get-Process -Id $PID).path")
-		}
-	}
+	shellPath = getEnv("SHELL", "GRUN_SHELL")
 
 	switch {
 	case strings.Contains(shellPath, "pwsh"), strings.Contains(shellPath, "powershell"):
@@ -80,8 +82,9 @@ func getShellConfig(command string, isInteractive bool) shellConfig {
 			cmdArgs = []string{"-NoProfile", command}
 		}
 	default:
-		// when on windows wsl path like folder/file.ext will break because
-		// converted automatically to windows slash folder\file.ext
+		// on windows wsl, paths like folder/file.ext will break because
+		// converted automatically to windows slash folder\file.ext, the passed to the process
+    // which will try to evalute \f
 		command = toUnixPath(command)
 		if isInteractive {
 			cmdArgs = []string{"-i", "-c", command}
