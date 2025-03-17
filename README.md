@@ -23,18 +23,13 @@ A lightweight CLI tool written in Go that manages temporary files and executes s
 
 ## Installation
 
-1. **Clone or download** this repository.
-2. **Build** the executable:
-   ```bash
-   go build -o grun grun.go
-   ```
-3. **(Optional) Move** the compiled binary into your PATH:
-   ```bash
-   mv grun /usr/local/bin/grun
-   ```
-4. **(Optional) Install** related tools for enhanced features:
-   - [fzf](https://github.com/junegunn/fzf) for interactive selection.
-   - [bat](https://github.com/sharkdp/bat) for file previews.
+```sh
+go install github.com/sisoe24/grun@latest
+```
+
+- Optional:
+  - [fzf](https://github.com/junegunn/fzf) for interactive selection.
+  - [bat](https://github.com/sharkdp/bat) for file previews.
 
 ---
 
@@ -46,14 +41,14 @@ A lightweight CLI tool written in Go that manages temporary files and executes s
   # simple run a script
   grun -run main.py
 
-  # when passing arguments, everything must be quoted
-  grun -run 'main.py arg1 args2'
+  # script with arguments
+  grun -run main.py arg1 args2
 
   # running a shell command
   grun -run ls
 
-  # running a shell command with arguments
-  grun -run 'ls -alt'
+  # shell command with arguments
+  grun -run ls -alt
 
   # add -int (interactive) to source the shell config if running user function
   grun -run myfunc -int
@@ -84,7 +79,7 @@ A lightweight CLI tool written in Go that manages temporary files and executes s
   Generates a new `.go` file with a starter snippet (if configured) in the temp directory, then opens it in `$EDITOR`.
   
 
-* **Select commands** from history (requires fzf atm)
+* **Select commands** from history (requires `fzf`)
 
    ```bash
    # Show all commands previously run in your current directory sorted by timestamp.
@@ -110,10 +105,16 @@ A lightweight CLI tool written in Go that manages temporary files and executes s
 
 1. **`SHELL` or `GRUN_SHELL`**  
    - Determines which shell `grun` uses to run commands. For Unix-like systems, `SHELL` is typically set automatically. On Windows, set `GRUN_SHELL` to your preferred shell (e.g. `powershell.exe` or `pwsh`)
-2. **`EDITOR`**  
-   - Required to open new files in your default text editor.
+
+   > [!TIP]
+   > Powershell: `$env:GRUN_SHELL=(Get-Process -Id $PID).path`
+
+2. **`EDITOR`** or `GRUN_EDITOR`
+   - Required to open new files in your default text editor. For Unix-like systems, `SHELL` is typically set automatically. On Windows, set `GRUN_SHELL` to your preferred editor.
+
 3. **`GRUN_TEMP_DIR`**  
    - Overrides the default temporary directory specified in the config file.
+
 4. **`GRUN_HISTORY_PATH`**  
    - Overrides the default history file path specified in the config file.
 
@@ -128,6 +129,8 @@ A lightweight CLI tool written in Go that manages temporary files and executes s
 
 To run tests locally:
 ```bash
+make test
+# or 
 go test -v -count 2 -shuffle on
 ```
 
