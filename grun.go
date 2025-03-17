@@ -635,6 +635,7 @@ func main() {
 
 		// run commands
 		runCmd             = flag.String("run", "", "Execute a script")
+		addCmd             = flag.String("add", "", "Adds the command to the history without executing")
 		interactiveShell   = flag.Bool("int", false, "Flags the command to load the interactive shell ($SHELL -i).")
 		infoDirCommand     = flag.Bool("info", false, "Show information about the command in the current folder")
 		selectFromDir      = flag.Bool("select", false, "Select and execute a command from the directory list")
@@ -739,6 +740,17 @@ func main() {
 		}
 		fmt.Print(command)
 		os.Exit(0)
+
+	case *addCmd != "":
+		command := resolveCommand(
+			config,
+			cwd,
+			*addCmd,
+			*labelCmd,
+			*interactiveShell,
+		)
+		command.Update(config.history)
+		config.SaveHistory()
 
 	case *runCmd != "":
 		command := resolveCommand(
