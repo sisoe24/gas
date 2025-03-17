@@ -91,7 +91,6 @@ func getShellConfig(command string, isInteractive bool) shellConfig {
 	}
 
 	return shellConfig{path: shellPath, args: cmdArgs}
-
 }
 
 type languageProfile struct {
@@ -124,7 +123,6 @@ func (c *Config) ReadHistory() *commandHistoryMap {
 	}
 
 	return c.history
-
 }
 
 func (c *Config) SaveHistory() {
@@ -239,7 +237,6 @@ func (c *Command) Update(commandHistory *commandHistoryMap) {
 	}
 
 	(*commandHistory)[c.dir][c.ID()] = *c
-
 }
 
 func (c Command) String() string {
@@ -547,7 +544,7 @@ func removeCommand(config Config, directory string) {
 			cmd.Label,
 			cmd.Language,
 			cmd.UseInteractiveShell,
-			time.Unix(cmd.Timestamp, 0).Format("2006-01-02 15:04:05"),
+			time.Unix(0, cmd.Timestamp).Format("2006-01-02 15:04:05"),
 			cmd.Cmd,
 			id,
 		)
@@ -575,7 +572,6 @@ func removeCommand(config Config, directory string) {
 	config.SaveHistory()
 
 	fmt.Println("Done")
-
 }
 
 func deleteHistory(historyFilePath string) {
@@ -658,9 +654,14 @@ func main() {
 
 	flag.Usage = usage
 	flag.Parse()
-	flagArgs := strings.Join(flag.Args(), " ")
 
-	fmt.Printf("flag.Args(): %v\n", flag.Args())
+	flagArgs := ""
+	for _, arg := range flag.Args() {
+		if flag.Lookup(arg[1:]) != nil {
+			break
+		}
+		flagArgs += " " + arg
+	}
 
 	defaultConfig, err := embeddedConfig.ReadFile(CONFIG_FILE_NAME)
 	if err != nil {
@@ -796,7 +797,6 @@ func main() {
 	}
 
 	processCommand(config, command, *verbose)
-
 }
 
 func usage() {
