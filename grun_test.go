@@ -10,7 +10,6 @@ import (
 	"testing"
 )
 
-// binaryName is the name of the compiled binary for our tests.
 const binaryName = "grun_test_bin"
 
 // TestMain builds grun.go once before tests run, then removes the binary afterward.
@@ -32,14 +31,13 @@ func TestMain(m *testing.M) {
 }
 
 func TestIntegration(t *testing.T) {
-	// Create a temporary directory just for this test run.
 	testDir := t.TempDir()
+
 	// Put a small Python script in there.
 	pyFile := "script.py"
 	pyCode := `#!/usr/bin/env python3
 import sys
-_, *args = sys.argv
-print(f"Hello from python script! {args}")`
+print(f"Hello from python script! {sys.argv[1:]}")`
 	if err := os.WriteFile(pyFile, []byte(pyCode), 0755); err != nil {
 		t.Fatalf("Unable to write temp python script: %v", err)
 	}
@@ -71,7 +69,6 @@ print(f"Hello from python script! {args}")`
 	if !strings.Contains(out, "Hello from python script!") {
 		t.Errorf("[1] Expected python script output, got:\n%s", out)
 	}
-	return
 
 	// 1.2) TODO: grun -run 'script.py args'
 
@@ -125,10 +122,9 @@ print(f"Hello from python script! {args}")`
 
 	// 7) grun
 	//    Invoking grun with no arguments in the same directory should re-run the *last command*,
-	//    which is "shellLabel" from step 6.
-	//    So we expect to see "ShellCmd2" again.
+	//    which is "shellLabel" from step 6. So we expect to see "ShellCmd2" again.
 	//    If you want it to re-run the python script from step 3,
-	//    you’d have call -select and pick the command
+	//    you’d have call -select/history and pick the command
 	out, err = runGrun()
 	if err != nil {
 		t.Fatalf("[7] Failed to run grun with no args: %v\nOutput:\n%s", err, out)
@@ -136,4 +132,6 @@ print(f"Hello from python script! {args}")`
 	if !strings.Contains(out, "ShellCmd2") {
 		t.Errorf("[7] Expected 'ShellCmd2' in output, got:\n%s", out)
 	}
+
+	// 8) TODO: grun from different directory
 }
