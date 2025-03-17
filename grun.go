@@ -632,6 +632,7 @@ func main() {
 		listLanguages   = flag.Bool("list-languages", false, "List all supported language commands")
 		sampleConfigCmd = flag.Bool("sample-config", false, "Print a sample config.json")
 		labelCmd        = flag.String("label", "", "Optional label for commands or files")
+		editHistoryCmd  = flag.Bool("edit-history", false, "Open history.json into $EDITOR")
 
 		// run commands
 		runCmd             = flag.String("run", "", "Execute a script")
@@ -679,6 +680,9 @@ func main() {
 	history := config.ReadHistory()
 
 	switch {
+	case *editHistoryCmd:
+		openEditor(config.HistoryFilePath)
+
 	case *listLanguages:
 		for k, v := range config.LanguageProfilesMap {
 			padding := strings.Repeat(" ", 5-len(k))
