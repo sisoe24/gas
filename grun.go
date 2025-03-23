@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -35,7 +36,10 @@ type shellConfig struct {
 }
 
 func fileExists(path string) bool {
-	if _, err := os.Stat(path); os.IsNotExist(err) {
+	// we are not using os.IsNotExist(err) to check for the error
+	// because fileExists("$@#\n") would return true
+	// since a new line would return a different error
+	if _, err := os.Stat(path); err != nil {
 		return false
 	}
 	return true
@@ -53,7 +57,7 @@ func getEnv(key, fallback string) string {
 }
 
 func openEditor(file string) {
-  editor := getEnv("EDITOR", "GRUN_EDITOR")
+	editor := getEnv("EDITOR", "GRUN_EDITOR")
 
 	cmd := exec.Command(editor, file)
 	cmd.Stdout = os.Stdout
@@ -65,7 +69,18 @@ func openEditor(file string) {
 }
 
 func toUnixPath(path string) string {
-	return strings.ReplaceAll(path, "\\", "/")
+	if runtime.GOOS != "windows" {
+		return path
+	}
+	// on windows wsl, we need to convert windows path to unix
+	cmds := []string{}
+	for _, arg := range strings.Fields(path) {
+		if fileExists(arg) {
+			arg = strings.ReplaceAll(path, "\\", "/")
+		}
+		cmds = append(cmds, arg)
+	}
+	return strings.Join(cmds, " ")
 }
 
 func getShellConfig(command string, isInteractive bool) shellConfig {
@@ -82,10 +97,8 @@ func getShellConfig(command string, isInteractive bool) shellConfig {
 			cmdArgs = []string{"-NoProfile", command}
 		}
 	default:
-		// on windows wsl, paths like folder/file.ext will break because
-		// converted automatically to windows slash folder\file.ext, the passed to the process
-    // which will try to evalute \f
 		command = toUnixPath(command)
+
 		if isInteractive {
 			cmdArgs = []string{"-i", "-c", command}
 		} else {
@@ -445,8 +458,11 @@ func executeLanguageCommand(
 	tempDir string,
 	verbose bool,
 ) {
+	fileCmd := filepath.Join(command.dir, command.Cmd)
+	fmt.Printf("fileCmd: %v\n", fileCmd)
+
 	replacePlaceholders := map[string]string{
-		"$file":    filepath.Join(command.dir, command.Cmd),
+		"$file":    fileCmd,
 		"$tempdir": tempDir,
 	}
 
@@ -634,16 +650,16 @@ func main() {
 		listLanguages   = flag.Bool("list-languages", false, "List all supported language commands")
 		sampleConfigCmd = flag.Bool("sample-config", false, "Print a sample config.json")
 		labelCmd        = flag.String("label", "", "Optional label for commands or files")
-		editHistoryCmd  = flag.Bool("edit-history", false, "Open history.json into $EDITOR")
+		editHistoryCmd  = flag.Bool("edit", false, "Open history.json into $EDITOR")
 
 		// run commands
 		runCmd             = flag.String("run", "", "Execute a script")
 		addCmd             = flag.String("add", "", "Adds the command to the history without executing")
 		interactiveShell   = flag.Bool("int", false, "Flags the command to load the interactive shell ($SHELL -i).")
-		infoDirCommand     = flag.Bool("info", false, "Show information about the command in the current folder")
+		showLastCmd        = flag.Bool("last", false, "Show the last command in the current directory")
 		selectFromDir      = flag.Bool("select", false, "Select and execute a command from the directory list")
 		selectFromHistory  = flag.Bool("history", false, "Select and execute a command from the full history")
-		clearHistory       = flag.Bool("clear-history", false, "Reset and delete stored commands file")
+		clearHistory       = flag.Bool("clear-all", false, "Reset and delete stored commands file")
 		removeDirectoryCmd = flag.Bool("remove-directory", false, "Reset and delete stored commands file")
 		removeCommandCmd   = flag.Bool("remove-command", false, "Reset and delete stored commands file")
 
@@ -746,7 +762,7 @@ func main() {
 		fmt.Println(getSampleConfig())
 		os.Exit(0)
 
-	case *infoDirCommand:
+	case *showLastCmd:
 		command, err := getDirectoryCommand(cwd, history)
 		if err != nil {
 			fmt.Printf("err: %v\n", err)
@@ -759,7 +775,7 @@ func main() {
 		command := resolveCommand(
 			config,
 			cwd,
-			*addCmd+" "+flagArgs,
+			*addCmd+flagArgs,
 			*labelCmd,
 			*interactiveShell,
 		)
@@ -770,7 +786,7 @@ func main() {
 		command := resolveCommand(
 			config,
 			cwd,
-			*runCmd+" "+flagArgs,
+			*runCmd+flagArgs,
 			*labelCmd,
 			*interactiveShell,
 		)
