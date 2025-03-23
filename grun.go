@@ -72,7 +72,9 @@ func toUnixPath(path string) string {
 	if runtime.GOOS != "windows" {
 		return path
 	}
+
 	// on windows wsl, we need to convert windows path to unix
+	// but we only want to convert a path like string
 	cmds := []string{}
 	for _, arg := range strings.Fields(path) {
 		if fileExists(arg) {
@@ -231,20 +233,17 @@ func (c *Command) ID() string {
 	return hex.EncodeToString(hash[:])
 }
 
-func (c *Command) Update(commandHistory *commandHistoryMap) {
+func (c *Command) Update(commandHistory *commandHistoryMap) error {
 	if c.dir == "" {
-		log.Fatal("Error: command directory is empty")
+		return errors.New("error: command directory is empty")
 	}
 
 	var language string
 
-	cmd := c.Cmd
-
 	if c.Language != "" {
-		language = filepath.Ext(strings.Split(cmd, " ")[0])[1:]
+		language = filepath.Ext(strings.Split(c.Cmd, " ")[0])[1:]
 	}
 
-	c.Cmd = cmd
 	c.Timestamp = time.Now().UnixNano()
 	c.Language = language
 
@@ -253,6 +252,7 @@ func (c *Command) Update(commandHistory *commandHistoryMap) {
 	}
 
 	(*commandHistory)[c.dir][c.ID()] = *c
+	return nil
 }
 
 func (c Command) String() string {
@@ -646,27 +646,29 @@ func resolveCommand(
 
 func main() {
 	var (
+		// UTILS
 		verbose         = flag.Bool("v", false, "Show execution commands")
 		listLanguages   = flag.Bool("list-languages", false, "List all supported language commands")
 		sampleConfigCmd = flag.Bool("sample-config", false, "Print a sample config.json")
-		labelCmd        = flag.String("label", "", "Optional label for commands or files")
-		editHistoryCmd  = flag.Bool("edit", false, "Open history.json into $EDITOR")
+		labelFlag       = flag.String("label", "", "Optional label for commands or files")
 
-		// run commands
+		// RUN COMMANDS
 		runCmd             = flag.String("run", "", "Execute a script")
 		addCmd             = flag.String("add", "", "Adds the command to the history without executing")
-		interactiveShell   = flag.Bool("int", false, "Flags the command to load the interactive shell ($SHELL -i).")
-		showLastCmd        = flag.Bool("last", false, "Show the last command in the current directory")
+		interactiveFlag    = flag.Bool("int", false, "Flags the command to load the interactive shell ($SHELL -i).")
+		showLastFlag       = flag.Bool("last", false, "Show the last command in the current directory")
 		selectFromDir      = flag.Bool("select", false, "Select and execute a command from the directory list")
 		selectFromHistory  = flag.Bool("history", false, "Select and execute a command from the full history")
-		clearHistory       = flag.Bool("clear-all", false, "Reset and delete stored commands file")
 		removeDirectoryCmd = flag.Bool("remove-directory", false, "Reset and delete stored commands file")
 		removeCommandCmd   = flag.Bool("remove-command", false, "Reset and delete stored commands file")
+		clearHistory       = flag.Bool("clear-all", false, "Reset and delete stored commands file")
+		editHistoryCmd     = flag.Bool("edit", false, "Open history.json into $EDITOR")
 
-		// temp files
+		// TEMP FILES
+		// TODO: flag for user defined temp file name
 		newTempFileCmd     = flag.String("new", "", "Create a new temporary file for the specified language")
 		outputDirCmd       = flag.String("out", "", "Specify an output directory for the temporary file")
-		listTempFilesCmd   = flag.Bool("list-temp", false, "List recently created temporary files")
+		selectTempFileCmd  = flag.Bool("list-temp", false, "Select recently created temporary file")
 		deleteAllTempFiles = flag.Bool("clear-temp", false, "Delete all temporary files")
 		showTempDirCmd     = flag.Bool("show-temp-dir", false, "Show the temporary file directory path")
 	)
@@ -706,26 +708,28 @@ func main() {
 	history := config.ReadHistory()
 
 	switch {
-	case *editHistoryCmd:
-		openEditor(config.HistoryFilePath)
+	// UTILS
+	case *sampleConfigCmd:
+		fmt.Println(getSampleConfig())
+		os.Exit(0)
 
 	case *listLanguages:
 		for k, v := range config.LanguageProfilesMap {
 			padding := strings.Repeat(" ", 5-len(k))
 			fmt.Printf("%s%s: %s\n", k, padding, strings.Join(v.Exec, " "))
 		}
-		fmt.Println()
 		os.Exit(0)
 
+	// TEMP FILES
 	case *deleteAllTempFiles:
 		deleteTempFiles(getTempFiles(config.TempDir))
 		os.Exit(0)
 
 	case *showTempDirCmd:
-		fmt.Printf("%s\n", outputTempDir)
+		fmt.Println(outputTempDir)
 		os.Exit(0)
 
-	case *listTempFilesCmd:
+	case *selectTempFileCmd:
 		file, err := selectTempFile(getTempFiles(config.TempDir))
 		if err != nil {
 			log.Fatal(err)
@@ -733,9 +737,35 @@ func main() {
 		openEditor(file)
 		os.Exit(0)
 
+	case *newTempFileCmd != "":
+		ext := *newTempFileCmd
+		lang, ok := config.LanguageProfilesMap[ext]
+		if !ok {
+			log.Fatalf("Invalid language: %s. Run grun -list-languages for more info.\n", ext)
+		}
+		file, err := createTempFile(lang, outputTempDir, ext, *labelFlag)
+		if err != nil {
+			log.Fatal(err)
+		}
+		openEditor(file)
+		os.Exit(0)
+
+	// RUN COMMANDS
+	case *showLastFlag:
+		command, err := getDirectoryCommand(cwd, history)
+		if err != nil {
+			fmt.Printf("err: %v\n", err)
+			return
+		}
+		fmt.Print(command)
+		os.Exit(0)
+
 	case *clearHistory:
 		deleteHistory(config.HistoryFilePath)
 		os.Exit(0)
+
+	case *editHistoryCmd:
+		openEditor(config.HistoryFilePath)
 
 	case *removeCommandCmd:
 		removeCommand(config, cwd)
@@ -745,39 +775,13 @@ func main() {
 		removeDirectory(config)
 		os.Exit(0)
 
-	case *newTempFileCmd != "":
-		ext := *newTempFileCmd
-		lang, ok := config.LanguageProfilesMap[ext]
-		if !ok {
-			log.Fatalf("Invalid language: %s. Run grun -list-languages for more info.\n", ext)
-		}
-		file, err := createTempFile(lang, outputTempDir, ext, *labelCmd)
-		if err != nil {
-			log.Fatal(err)
-		}
-		openEditor(file)
-		os.Exit(0)
-
-	case *sampleConfigCmd:
-		fmt.Println(getSampleConfig())
-		os.Exit(0)
-
-	case *showLastCmd:
-		command, err := getDirectoryCommand(cwd, history)
-		if err != nil {
-			fmt.Printf("err: %v\n", err)
-			return
-		}
-		fmt.Print(command)
-		os.Exit(0)
-
 	case *addCmd != "":
 		command := resolveCommand(
 			config,
 			cwd,
 			*addCmd+flagArgs,
-			*labelCmd,
-			*interactiveShell,
+			*labelFlag,
+			*interactiveFlag,
 		)
 		command.Update(config.history)
 		config.SaveHistory()
@@ -787,8 +791,8 @@ func main() {
 			config,
 			cwd,
 			*runCmd+flagArgs,
-			*labelCmd,
-			*interactiveShell,
+			*labelFlag,
+			*interactiveFlag,
 		)
 		processCommand(config, command, *verbose)
 		os.Exit(0)
@@ -802,6 +806,7 @@ func main() {
 		command := selectCommand(sortHistory(history))
 		processCommand(config, command, *verbose)
 		os.Exit(0)
+
 	}
 
 	// arg[0] is always the current bin. if there are more, we terminate
