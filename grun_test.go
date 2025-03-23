@@ -46,7 +46,7 @@ print(f"Hello from python script! {sys.argv[1:]}")`
 	// so we don't pollute the user's real ~/.config/grun or /tmp directories.
 	env := os.Environ()
 	env = append(env,
-		"GRUN_HISTORY_PATH="+filepath.Join(testDir, "test_history.json"),
+		"GRUN_HISTORY_PATH="+filepath.Join(testDir, "test_history.sqlite"),
 		"GRUN_TEMP_DIR="+filepath.Join(testDir, "tempfiles"),
 	)
 

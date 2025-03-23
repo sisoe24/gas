@@ -17,7 +17,7 @@ A lightweight CLI tool written in Go that manages temporary files and executes s
 
 ## Overview
 
-`grun` helps you quickly create and run code snippets or scripts in various languages. It detects a script’s extension (e.g. `.py`) and uses a configurable command (e.g. `python3 $file`) to run it. It also stores a **history** of executed commands, so you can re-run them or manage them interactively.
+`grun` helps you quickly create and run code snippets or scripts in various languages. It detects a script’s extension (e.g. `.py`) and uses a configurable command (e.g. `python3 $file`) to run it. It also stores a **history** of executed commands, so you can re-run them or manage them interactively. Basically like a context aware history for commands.
 
 ---
 
@@ -59,7 +59,7 @@ go install github.com/sisoe24/grun@latest
 
 * **Labeling commands**
 
-  You can label a command and execute it from every directory
+  You can label a command and execute it from everywhere
 
   ```bash
   # label a command
@@ -69,7 +69,7 @@ go install github.com/sisoe24/grun@latest
   grun -run "grc go test ./... -count 2" -label "gtest"
 
   # Later, you can re-run by label
-  grun -run my-script
+  grun -run gtest
   ```
 
 - **Creating new temp files**:
