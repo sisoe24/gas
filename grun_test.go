@@ -1,8 +1,6 @@
-package main_test
+package main
 
 import (
-	"bytes"
-	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -10,128 +8,204 @@ import (
 	"testing"
 )
 
-const binaryName = "grun_test_bin"
+func TestGrunIntegration(t *testing.T) {
+	// Create a temporary directory for this test
+	testDir, err := os.MkdirTemp("", "grun_test_*")
+	if err != nil {
+		t.Fatalf("Failed to create temp dir: %v", err)
+	}
+	defer os.RemoveAll(testDir)
 
-// TestMain builds grun.go once before tests run, then removes the binary afterward.
-func TestMain(m *testing.M) {
-	// 1. Build the CLI from grun.go into a test binary.
-	buildCmd := exec.Command("go", "build", "-o", binaryName, "grun.go")
-	if out, err := buildCmd.CombinedOutput(); err != nil {
-		fmt.Printf("Failed to build grun:\nError: %v\nOutput:\n%s\n", err, out)
-		os.Exit(1)
+	// Set up environment variables to use our test directory
+	oldHome := os.Getenv("HOME")
+	testHome := filepath.Join(testDir, "home")
+	os.MkdirAll(testHome, 0755)
+	os.Setenv("HOME", testHome)
+	defer os.Setenv("HOME", oldHome)
+
+	// Set environment variables for grun
+	os.Setenv("GRUN_TEMP_DIR", filepath.Join(testDir, "temp"))
+	os.Setenv("GRUN_HISTORY_PATH", filepath.Join(testDir, "grun_test.sqlite"))
+	defer func() {
+		os.Unsetenv("GRUN_TEMP_DIR")
+		os.Unsetenv("GRUN_HISTORY_PATH")
+	}()
+
+	// Build the grun binary
+	grunBinary := filepath.Join(testDir, "grun")
+	if err := exec.Command("go", "build", "-o", grunBinary, ".").Run(); err != nil {
+		t.Fatalf("Failed to build grun: %v", err)
 	}
 
-	// 2. Run all tests.
-	code := m.Run()
-
-	// 3. Clean up the test binary.
-	_ = os.Remove(binaryName)
-
-	os.Exit(code)
-}
-
-func TestIntegration(t *testing.T) {
-	testDir := t.TempDir()
-
-	// Put a small Python script in there.
-	pyFile := "script.py"
-	pyCode := `#!/usr/bin/env python3
-import sys
-print(f"Hello from python script! {sys.argv[1:]}")`
-	if err := os.WriteFile(pyFile, []byte(pyCode), 0755); err != nil {
-		t.Fatalf("Unable to write temp python script: %v", err)
+	// Create a test working directory
+	workDir := filepath.Join(testDir, "workdir")
+	if err := os.MkdirAll(workDir, 0755); err != nil {
+		t.Fatalf("Failed to create work dir: %v", err)
 	}
 
-	// We’ll force `grun` to use our testDir for both temp storage and history:
-	// so we don't pollute the user's real ~/.config/grun or /tmp directories.
-	env := os.Environ()
-	env = append(env,
-		"GRUN_HISTORY_PATH="+filepath.Join(testDir, "test_history.sqlite"),
-		"GRUN_TEMP_DIR="+filepath.Join(testDir, "tempfiles"),
-	)
+	// Helper function to run grun commands
+	runGrun := func(args ...string) (string, string, error) {
+		cmd := exec.Command(grunBinary, args...)
+		cmd.Dir = workDir
 
-	// Helper function to run "./grun_test_bin <args>" and return stdout/stderr.
-	runGrun := func(args ...string) (string, error) {
-		cmd := exec.Command("./"+binaryName, args...)
-		cmd.Env = env
-		var buf bytes.Buffer
-		cmd.Stdout = &buf
-		cmd.Stderr = &buf
+		var stdout, stderr strings.Builder
+		cmd.Stdout = &stdout
+		cmd.Stderr = &stderr
+
 		err := cmd.Run()
-		return buf.String(), err
+		return stdout.String(), stderr.String(), err
 	}
 
-	// 1) grun -run script.py
-	out, err := runGrun("-run", pyFile)
-	if err != nil {
-		t.Fatalf("[1] Failed to run script.py: %v\nOutput:\n%s", err, out)
-	}
-	if !strings.Contains(out, "Hello from python script!") {
-		t.Errorf("[1] Expected python script output, got:\n%s", out)
-	}
+	t.Run("Add and run shell command", func(t *testing.T) {
+		// Add a simple shell command
+		stdout, stderr, err := runGrun("-add", "echo 'hello world'", "-label", "test-echo")
+		if err != nil {
+			t.Fatalf("Failed to add command: %v, stderr: %s", err, stderr)
+		}
 
-	// 1.2) TODO: grun -run 'script.py args'
+		if !strings.Contains(stdout, "Command added successfully") {
+			t.Errorf("Expected success message, got: %s", stdout)
+		}
 
-	// 2) grun -run script.py -label scriptLabel
-	out, err = runGrun("-run", pyFile, "-label", "scriptLabel")
-	if err != nil {
-		t.Fatalf("[2] Failed to run script.py with label: %v\nOutput:\n%s", err, out)
-	}
-	if !strings.Contains(out, "Hello from python script!") {
-		t.Errorf("[2] Expected python script output, got:\n%s", out)
-	}
+		// Run the command by label
+		stdout, stderr, err = runGrun("-run", "test-echo")
+		if err != nil {
+			t.Fatalf("Failed to run command by label: %v, stderr: %s", err, stderr)
+		}
 
-	// 3) grun -run scriptLabel
-	//    Re-run by label (should produce the same script output).
-	out, err = runGrun("-run", "scriptLabel")
-	if err != nil {
-		t.Fatalf("[3] Failed to run script by label: %v\nOutput:\n%s", err, out)
-	}
-	if !strings.Contains(out, "Hello from python script!") {
-		t.Errorf("[3] Expected python script output, got:\n%s", out)
-	}
+		if !strings.Contains(stdout, "hello world") {
+			t.Errorf("Expected 'hello world' in output, got: %s", stdout)
+		}
+	})
 
-	// 4) grun -run "echo ShellCmd1"
-	//    We'll just run a shell echo command to confirm shell usage.
-	out, err = runGrun("-run", "echo ShellCmd1")
-	if err != nil {
-		t.Fatalf("[4] Failed to run shell command: %v\nOutput:\n%s", err, out)
-	}
-	if !strings.Contains(out, "ShellCmd1") {
-		t.Errorf("[4] Expected 'ShellCmd1' in output, got:\n%s", out)
-	}
+	t.Run("Show last command", func(t *testing.T) {
+		// Get the last command info
+		stdout, stderr, err := runGrun("-last")
+		if err != nil {
+			t.Fatalf("Failed to get last command: %v, stderr: %s", err, stderr)
+		}
 
-	// 5) grun -run "echo ShellCmd2" -label shellLabel
-	out, err = runGrun("-run", "echo ShellCmd2", "-label", "shellLabel")
-	if err != nil {
-		t.Fatalf("[5] Failed to run shell command with label: %v\nOutput:\n%s", err, out)
-	}
-	if !strings.Contains(out, "ShellCmd2") {
-		t.Errorf("[5] Expected 'ShellCmd2' in output, got:\n%s", out)
-	}
+		if !strings.Contains(stdout, "test-echo") {
+			t.Errorf("Expected to see test-echo label in last command, got: %s", stdout)
+		}
 
-	// 6) grun -run shellLabel
-	//    Re-run the shell command by label.
-	out, err = runGrun("-run", "shellLabel")
-	if err != nil {
-		t.Fatalf("[6] Failed to run shell command by label: %v\nOutput:\n%s", err, out)
-	}
-	if !strings.Contains(out, "ShellCmd2") {
-		t.Errorf("[6] Expected 'ShellCmd2' in output, got:\n%s", out)
-	}
+		if !strings.Contains(stdout, "echo 'hello world'") {
+			t.Errorf("Expected to see command in last command output, got: %s", stdout)
+		}
+	})
 
-	// 7) grun
-	//    Invoking grun with no arguments in the same directory should re-run the *last command*,
-	//    which is "shellLabel" from step 6. So we expect to see "ShellCmd2" again.
-	//    If you want it to re-run the python script from step 3,
-	//    you’d have call -select/history and pick the command
-	out, err = runGrun()
-	if err != nil {
-		t.Fatalf("[7] Failed to run grun with no args: %v\nOutput:\n%s", err, out)
-	}
-	if !strings.Contains(out, "ShellCmd2") {
-		t.Errorf("[7] Expected 'ShellCmd2' in output, got:\n%s", out)
-	}
+	t.Run("Run command without arguments (last command)", func(t *testing.T) {
+		// Running grun without arguments should execute the last command
+		stdout, stderr, err := runGrun()
+		if err != nil {
+			t.Fatalf("Failed to run last command: %v, stderr: %s", err, stderr)
+		}
 
-	// 8) TODO: grun from different directory
+		if !strings.Contains(stdout, "hello world") {
+			t.Errorf("Expected 'hello world' in output when running last command, got: %s", stdout)
+		}
+	})
+
+	t.Run("Add command with environment variables", func(t *testing.T) {
+		// Add a command with environment variables
+		stdout, stderr, err := runGrun("-add", "echo $TEST_VAR", "-env", "TEST_VAR=integration_test", "-label", "env-test")
+		if err != nil {
+			t.Fatalf("Failed to add command with env: %v, stderr: %s", err, stderr)
+		}
+
+		if !strings.Contains(stdout, "Command added successfully") {
+			t.Errorf("Expected success message, got: %s", stdout)
+		}
+
+		// Run the command
+		stdout, stderr, err = runGrun("-run", "env-test")
+		if err != nil {
+			t.Fatalf("Failed to run command with env: %v, stderr: %s", err, stderr)
+		}
+
+		if !strings.Contains(stdout, "integration_test") {
+			t.Errorf("Expected 'integration_test' in output, got: %s", stdout)
+		}
+	})
+
+	t.Run("Create and check temp file", func(t *testing.T) {
+		// Check temp directory path
+		stdout, stderr, err := runGrun("-tempdir")
+		if err != nil {
+			t.Fatalf("Failed to get tempdir: %v, stderr: %s", err, stderr)
+		}
+
+		expectedTempDir := filepath.Join(testDir, "temp")
+		if !strings.Contains(stdout, expectedTempDir) {
+			t.Errorf("Expected temp dir %s, got: %s", expectedTempDir, stdout)
+		}
+
+		// Verify temp directory exists
+		if _, err := os.Stat(expectedTempDir); os.IsNotExist(err) {
+			t.Errorf("Temp directory should exist: %s", expectedTempDir)
+		}
+	})
+
+	t.Run("Database path", func(t *testing.T) {
+		// Check database path
+		stdout, stderr, err := runGrun("-db-path")
+		if err != nil {
+			t.Fatalf("Failed to get db path: %v, stderr: %s", err, stderr)
+		}
+
+		expectedDBPath := filepath.Join(testDir, "grun_test.sqlite")
+		if !strings.Contains(stdout, expectedDBPath) {
+			t.Errorf("Expected db path %s, got: %s", expectedDBPath, stdout)
+		}
+
+		// Verify database file exists
+		if _, err := os.Stat(expectedDBPath); os.IsNotExist(err) {
+			t.Errorf("Database file should exist: %s", expectedDBPath)
+		}
+	})
+
+	t.Run("List languages", func(t *testing.T) {
+		// List supported languages
+		stdout, stderr, err := runGrun("-languages")
+		if err != nil {
+			t.Fatalf("Failed to list languages: %v, stderr: %s", err, stderr)
+		}
+
+		// Should contain some default languages from embedded config
+		if !strings.Contains(stdout, "Ext.") || !strings.Contains(stdout, "Command") {
+			t.Errorf("Expected language listing format, got: %s", stdout)
+		}
+	})
+
+	t.Run("Clear directory history", func(t *testing.T) {
+
+		// time.Sleep(1 * time.Second)
+		// First, add a command to have something to clear
+		runGrun("-add", "echo 'to be cleared'", "-label", "clear-test")
+
+		// Verify it exists
+		stdout, _, _ := runGrun("-last")
+		if !strings.Contains(stdout, "clear-test") {
+			t.Errorf("Command should exist before clearing")
+		}
+
+		// Clear directory history (automatically confirm with 'y')
+		cmd := exec.Command(grunBinary, "-clear-dir")
+		cmd.Dir = workDir
+		cmd.Stdin = strings.NewReader("y\n")
+
+		var stderr strings.Builder
+		cmd.Stderr = &stderr
+
+		if err := cmd.Run(); err != nil {
+			t.Fatalf("Failed to clear directory history: %v, stderr: %s", err, stderr.String())
+		}
+
+		// Verify no commands exist in current directory
+		_, _, err := runGrun("-last")
+		if err == nil {
+			t.Errorf("Expected error when no commands exist after clearing")
+		}
+	})
+
 }
