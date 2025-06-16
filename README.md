@@ -1,105 +1,105 @@
 # grun
 
-A lightweight CLI tool written in Go that manages temporary files and executes scripts based on language execution patterns.
+A simple command runner that remembers what you've done before. Think of it like shell history, but smarter and tied to your current directory.
 
-## Table of Contents
-- [grun](#grun)
-  - [Table of Contents](#table-of-contents)
-  - [Overview](#overview)
-  - [Installation](#installation)
-  - [Running Commands](#running-commands)
-  - [Configuration](#configuration)
-  - [Environment Variables](#environment-variables)
-  - [Contributing](#contributing)
-  - [License](#license)
+## What it does
 
----
+`grun` helps you run commands and scripts without having to remember the exact syntax every time. It stores what you've run before, so you can just type `grun` to re-run your last command, or give commands labels to run them from anywhere.
 
-## Overview
+It's particularly handy when you're jumping between different projects that all have their own build commands, test runners, or scripts.
 
-`grun` helps you quickly create and run code snippets or scripts in various languages. It detects a script’s extension (e.g. `.py`) and uses a configurable command (e.g. `python3 $file`) to run it. It also stores a **history** of executed commands, so you can re-run them or manage them interactively. Basically like a context aware history for commands.
+## Features
 
----
+- **Smart command history** - remembers commands per directory
+- **Label commands** - give frequently used commands memorable names
+- **Language detection** - automatically figures out how to run `.py`, `.go`, `.js` files, etc.
+- **Quick temp files** - create and edit temporary scripts with starter code
+- **Interactive selection** - browse your command history with fzf
+- **Environment variables** - save environment settings with commands
 
 ## Installation
 
-```sh
+```bash
 go install github.com/sisoe24/grun@latest
 ```
 
-- Optional:
-  - [fzf](https://github.com/junegunn/fzf) for interactive selection.
-  - [bat](https://github.com/sharkdp/bat) for file previews.
+Optional but recommended:
+- [fzf](https://github.com/junegunn/fzf) for the interactive menus
+- [bat](https://github.com/sharkdp/bat) for pretty file previews
 
----
+## Basic usage
 
-## Running Commands
+**Run a command and remember it:**
+```bash
+grun -run "npm test"
+```
 
-* Run scripts or command shells
+**Re-run the last command in this directory:**
+```bash
+grun
+```
 
-  ```bash
-  # simple run a script
-  grun -run main.py
+**Give a command a label so you can run it from anywhere:**
+```bash
+grun -run "go test ./..." -label "test-all"
+grun -run test-all  # runs from any directory
+```
 
-  # script with arguments
-  grun -run main.py arg1 args2
+**Browse and pick from your history:**
+```bash
+grun -select    # commands from current directory
+grun -history   # commands from all directories
+```
 
-  # running a shell command
-  grun -run ls
+**Create a quick temp file:**
+```bash
+grun -new py    # creates a Python file with a basic template
+```
 
-  # shell command with arguments
-  grun -run ls -alt
+## Examples
 
-  # add -int (interactive) to source the shell config if running user function
-  grun -run myfunc -int
-  ```
+Some real-world usage patterns:
 
-  Every command above will save the current directory so you can just type `grun` again
-  and re-run the latest command.
+```bash
+# Set up a build command with a label
+grun -run "make build && make test" -label "build-test"
 
-* **Labeling commands**
+# Run a script with specific environment variables
+grun -run ./deploy.sh -env "ENV=staging" -label "deploy-staging"
 
-  You can label a command and execute it from everywhere
+# Run with interactive shell (loads your .bashrc/.zshrc)
+grun -run myfunction -int
 
-  ```bash
-  # label a command
-  grun -run main.py -label "my-script"
+# Just run a one-off command
+grun -run "find . -name '*.go' | xargs wc -l"
 
-  # same for shell commands
-  grun -run "grc go test ./... -count 2" -label "gtest"
+# Later, just type grun to repeat the last command
+grun
+```
 
-  # Later, you can re-run by label
-  grun -run gtest
-  ```
-
-- **Creating new temp files**:
-  ```bash
-  grun -new go
-  ```
-  Generates a new `.go` file with a starter snippet (if configured) in the temp directory, then opens it in `$EDITOR`.
-  
-
-* **Select commands** from history (requires `fzf`)
-
-   ```bash
-   # Show all commands previously run in your current directory sorted by timestamp.
-   grun -select
-
-   # Lists commands from **all directories**, also sorted by timestamp 
-   grun -history
-   ```
+The tool automatically detects file extensions and knows how to run them. So `grun -run script.py` will use `python3`, `grun -run main.go` will use `go run`, etc.
 
 ## Configuration
 
-- `grun` ships with a default `grun.json` config, but if you place a custom `grun.json` in `~/.config/grun/grun.json`, that takes precedence.
+`grun` works out of the box, but you can customize it by creating `~/.config/grun/grun.json`. 
 
-- **Sample config**:
-  ```bash
-  grun -sample-config
-  ```
-  This prints a JSON file showing how to map extensions to execution commands and define snippet templates. Modify as needed.
+To see what the config looks like:
+```bash
+grun -sample-config
+```
 
----
+This shows you how to add support for new languages or change how existing ones are executed.
+
+## Other useful commands
+
+```bash
+grun -last              # show info about the last command
+grun -edit              # edit a command in your $EDITOR
+grun -languages         # list supported file types
+grun -tempdir           # show where temp files are stored
+grun -clear-dir         # delete command history for current directory
+grun -db-path           # show where the history database is stored
+```
 
 ## Environment Variables
 
@@ -118,23 +118,14 @@ go install github.com/sisoe24/grun@latest
 4. **`GRUN_HISTORY_PATH`**  
    - Overrides the default history file path specified in the config file.
 
----
-
 ## Contributing
 
-1. **Fork** the repo and create a feature branch.
-2. Make changes.
-3. Add or update unit tests in `grun_test.go`.
-4. Submit a **Pull Request** for review.
+If you find bugs or want to add features, feel free to open an issue or submit a pull request. The code is pretty straightforward Go.
 
-To run tests locally:
+To run tests:
 ```bash
-make test
-# or 
-go test -v -count 2 -shuffle on
+go test -v
 ```
-
----
 
 ## License
 
