@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"crypto/md5"
 	"database/sql"
 	"encoding/hex"
@@ -386,54 +385,14 @@ func (h *HistoryManager) EditCommand() (CommandDB, error) {
 		return CommandDB{}, err
 	}
 
-	isFeatureEnabled := "0"
-	if command.UseInteractiveShell {
-		isFeatureEnabled = "1"
+	newCommand, err := editCommand(command)
+	if err != nil {
+		return CommandDB{}, err
 	}
+	newCommand.ID = GenerateID(newCommand)
 
-	fields := map[string]map[string]string{
-		"Label": {
-			"type": "(string)", "value": command.Label,
-		},
-		"Exec": {
-			"type": "(string)", "value": command.Cmd,
-		},
-		"Language": {
-			"type": "(string)", "value": command.Language,
-		},
-		"Directory": {
-			"type": "(string)", "value": command.Directory,
-		},
-		"Env": {
-			"type": "(string)", "value": command.Env,
-		},
-		"Load Shell Profile": {
-			"type": "(int 1|0)", "value": isFeatureEnabled,
-		},
-	}
-
-	// items are not sorted
-	for k, v := range fields {
-		fmt.Printf("%s %s (current [%s]): ", k, v["type"], v["value"])
-		reader := bufio.NewReader(os.Stdin)
-
-		text, _ := reader.ReadString('\n')
-		if strings.TrimSpace(text) == "" {
-			text = fields[k]["value"]
-		}
-
-		fields[k]["value"] = strings.TrimSpace(text)
-	}
-
-	command.Label = fields["Label"]["value"]
-	command.Cmd = fields["Exec"]["value"]
-	command.Directory = fields["Directory"]["value"]
-	command.Language = fields["Language"]["value"]
-	command.Env = fields["Env"]["value"]
-	command.UseInteractiveShell = fields["Load Shell Profile"]["value"] == "1"
-	command.ID = GenerateID(command)
-
-	h.UpsertCommand(command)
+	h.DeleteCommand(command)
+	h.UpsertCommand(newCommand)
 
 	return command, err
 
