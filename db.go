@@ -459,7 +459,7 @@ func OpenGrunDatabase(dbPath string) (*HistoryManager, error) {
 			use_interactive_shell INTEGER,
 			status TEXT,
 			exit_code INTEGER,
-			timestamp TEXT DEFAULT (datetime('now')) NOT NULL,
+			timestamp TEXT DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')) NOT NULL,
 			env TEXT
 		);
 		CREATE INDEX IF NOT EXISTS idx_commands_timestamp ON commands(timestamp);
