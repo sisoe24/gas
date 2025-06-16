@@ -3,14 +3,12 @@ package main
 import (
 	"bufio"
 	"embed"
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"log"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 )
 
@@ -52,7 +50,6 @@ func getEnv(key, fallback string) string {
 }
 
 // openEditor opens a file in the editor specified by "EDITOR" or "GRUN_EDITOR".
-// It redirects the editor's output and logs any errors before exiting.
 func openEditor(file string) {
 	editor := getEnv("EDITOR", "GRUN_EDITOR")
 
@@ -342,35 +339,4 @@ A lightweight CLI tool for managing files across multiple programming languages.
 Temporary path defaults to system tmp unless GRUN_OUTPUT is set in the environment.
   `)
 	flag.PrintDefaults()
-}
-
-func getSampleConfig() string {
-	sample := Config{
-		TempDir: filepath.Join(os.TempDir(), APP_NAME),
-		LanguageProfilesMap: languageProfiles{
-			"py": {
-				Exec:    []string{"python3", "$file"},
-				Snippet: []string{"# Python Script", "print('Hello, world!')"},
-			},
-			"go": {
-				Exec: []string{"go", "run", "$file"},
-				Snippet: []string{
-					"package main",
-					"import \"fmt\"",
-					"func main() {",
-					"    fmt.Println(\"Hello, Go!\")",
-					"}"},
-			},
-			"sh": {
-				Exec:    []string{"bash", "$file"},
-				Snippet: []string{"#!/bin/bash", "echo 'Hello, Shell!'"},
-			},
-		},
-	}
-
-	data, err := json.MarshalIndent(sample, "", "    ")
-	if err != nil {
-		log.Fatalf("Failed to generate sample config: %v", err)
-	}
-	return string(data)
 }

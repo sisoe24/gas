@@ -116,13 +116,7 @@ func loadConfig(configRoot string, defaultConfig []byte) Config {
 
 	// If user has a custom json, load that instead
 	if fileExists(configPath) {
-		data, err := os.ReadFile(configPath)
-		if err != nil {
-			log.Fatalf("Error reading %s: %v", CONFIG_FILE_NAME, err)
-		}
-		if err := json.Unmarshal(data, &config); err != nil {
-			log.Fatalf("Error parsing %s: %v", CONFIG_FILE_NAME, err)
-		}
+		readJSONFile(configPath, &config)
 	}
 
 	if config.TempDir == "" {
