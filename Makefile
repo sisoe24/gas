@@ -15,7 +15,7 @@ clean:
 	rm -f $(BUILD)
 
 run: build
-	$(BUILD)
+	$(BUILD) $(ARGS)
 
 install:
 	cd $(SRC) && go install
