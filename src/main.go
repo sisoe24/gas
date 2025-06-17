@@ -177,8 +177,8 @@ func main() {
 			return
 		}
 		file, err := SelectTempFile(GetTempFiles(config.TempDir))
-		if err != nil {
-			log.Fatalf("error selecting temporary file: %v\n", err)
+		if !handleError(err, "error selecting temporary file") {
+			return
 		}
 		openEditor(file)
 		os.Exit(0)
@@ -200,7 +200,9 @@ func main() {
 	// RUN COMMANDS
 	case *actionLast:
 		command, err := db.GetDirectoryCommand(cwd)
-		handleError(err, "error getting directory command")
+		if !handleError(err, "error getting directory command") {
+			return
+		}
 		fmt.Print(command)
 		os.Exit(0)
 
