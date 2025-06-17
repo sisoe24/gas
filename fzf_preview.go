@@ -36,8 +36,6 @@ func getFzfPreviewCommand(index int) string {
 
 	if batExists() {
 		cmd = cmd + " | bat --language=yaml --color=always"
-	} else {
-		fmt.Println("AOAOAO NO EXISTAZ")
 	}
 
 	return cmd
