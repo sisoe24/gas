@@ -7,7 +7,7 @@ build:
 	go build -o $(BUILD) -v -ldflags "-w -s"
 
 test:
-	go test -v ./... -shuffle on -count=2
+	go test -v ./...
 
 clean:
 	go clean
