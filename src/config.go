@@ -56,7 +56,7 @@ func getShellConfig(command string, isInteractive bool) shellConfig {
 	var shellPath string
 	var cmdArgs []string
 
-	shellPath = getEnv("SHELL", "GRUN_SHELL")
+	shellPath = loadEnvSetting("SHELL", "GRUN_SHELL")
 
 	switch {
 	case slices.Contains([]string{"pwsh", "powershell"}, shellPath):

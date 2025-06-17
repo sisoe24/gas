@@ -84,7 +84,8 @@ func SelectTempFile(files []string) (string, error) {
 	cmd := exec.Command(
 		"fzf", "--wrap",
 		"--delimiter", "\\x00", "--with-nth", "1",
-		"--preview", "bat --color=always {2}", "--preview-window", "up",
+		"--preview", getScriptPreviewCommand(2),
+		"--preview-window", "up",
 		"--height", "100%", "--border", "--ansi",
 		"--prompt", "🔍 ",
 	)

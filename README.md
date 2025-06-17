@@ -118,6 +118,20 @@ grun -db-path           # show where the history database is stored
 4. **`GRUN_HISTORY_PATH`**  
    - Overrides the default history file path specified in the config file.
 
+5. **`GRUN_FZF_PREVIEW_CMD`**  
+   - Custom preview command for fzf when browsing command history. The command data is passed as base64-encoded string to handle multiline content.
+   - Default: `echo {2} | base64 -d`
+   - If `bat` exists: `echo {2} | base64 -d | bat --language=yaml --color=always`
+   
+   > [!TIP]
+   > Powershell: `$env:GRUN_FZF_PREVIEW_CMD=(powershell -Command "[System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('{2}'))")`
+   > or use WSL: `wsl echo {2} | wsl base64 -d`
+
+6. **`GRUN_SCRIPT_PREVIEW_CMD`**  
+   - Custom preview command for fzf when browsing temporary files.
+   - Default: `cat {2}`
+   - If `bat` exists: `bat {2} --color=always`
+
 ## Contributing
 
 If you find bugs or want to add features, feel free to open an issue or submit a pull request. The code is pretty straightforward Go.

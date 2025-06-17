@@ -3,6 +3,7 @@ package main
 import (
 	"crypto/md5"
 	"database/sql"
+	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -31,14 +32,21 @@ type CommandDB struct {
 }
 
 func (c CommandDB) String() string {
-	s := fmt.Sprintf("Last Used          : %s\n", c.Timestamp)
+	s := fmt.Sprintf("ID                 : %s\n", c.ID)
+	s += fmt.Sprintf("Last Used          : %s\n", c.Timestamp)
 	s += fmt.Sprintf("Label              : %s\n", c.Label)
 	s += fmt.Sprintf("Exec               : %s\n", c.Cmd)
+	s += fmt.Sprintf("Env                : %s\n", c.Env)
+	s += fmt.Sprintf("Directory          : %s\n", c.Directory)
 	s += fmt.Sprintf("Status             : %s\n", c.Status)
 	s += fmt.Sprintf("ExitCode           : %d\n", c.ExitCode)
 	s += fmt.Sprintf("Language           : %s\n", c.Language)
 	s += fmt.Sprintf("Load Shell Profile : %v\n", c.UseInteractiveShell)
 	return s
+}
+
+func (c CommandDB) EncodedString() string {
+	return base64.StdEncoding.EncodeToString([]byte(c.String()))
 }
 
 func (c CommandDB) GetEnv() []string {
@@ -276,26 +284,24 @@ func (h *HistoryManager) RemoveCommand(cwd string) error {
 
 	var sb strings.Builder
 
-	sb.WriteString("Index | Label      | Lang | Shell | Timestamp           | Command\n")
-	sb.WriteString("─────────────────────────────────────────────────────────\n")
+	sb.WriteString("Index | Label      | Command\n")
+	sb.WriteString("────────────────────────────\n")
 
 	for i, cmd := range commands {
-		s := fmt.Sprintf("%-5d | %-10s | %-4s | %-5v | %s | %s\x00%s\n",
+		sb.WriteString(fmt.Sprintf("%-5d | %-10s | %s \x00%s\x00%s\n",
 			i,
 			cmd.Label,
-			cmd.Language,
-			cmd.UseInteractiveShell,
-			cmd.Timestamp,
 			cmd.Cmd,
+			cmd.EncodedString(),
 			cmd.ID,
-		)
-		sb.WriteString(s)
-		i++
+		))
 	}
 
 	cmd := exec.Command(
 		"fzf", "--wrap", "-m", "--header-lines=2",
 		"--delimiter", "\\x00", "--with-nth", "1",
+		"--preview", getFzfPreviewCommand(2),
+		"--preview-window", "up",
 		"--height", "100%", "--border", "--ansi",
 		"--prompt", "🔍 ",
 	)
@@ -333,11 +339,14 @@ func selectCommand(commands []CommandDB) (CommandDB, error) {
 		if cmd.Language == "" {
 			commandString = fmt.Sprintf("'%s %s'", cmd.Directory, cmd.Cmd)
 		}
-		sb.WriteString(fmt.Sprintf("%-6d %-8s %s\n", i, label, commandString))
+		sb.WriteString(fmt.Sprintf("%-6d %-8s %s\x00%s\n", i, label, commandString, cmd.EncodedString()))
 	}
 
 	cmd := exec.Command(
 		"fzf", "--wrap", "--header-lines=2",
+		"--delimiter", "\\x00", "--with-nth", "1",
+		"--preview", getFzfPreviewCommand(2),
+		"--preview-window", "up",
 		"--height=100%", "--border", "--ansi",
 		"--prompt", "Choose Command → ",
 	)

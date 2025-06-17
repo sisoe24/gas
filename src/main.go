@@ -12,12 +12,12 @@ import (
 	"strings"
 )
 
-//go:embed grun.json
+//go:embed template/grun.json
 var embeddedConfig embed.FS
 
 const (
 	APP_NAME         = "grun"
-	CONFIG_FILE_NAME = "grun.json"
+	CONFIG_FILE_NAME = "template/grun.json"
 	DB_FILE_NAME     = "grun.sqlite"
 )
 
@@ -36,9 +36,9 @@ func fzfExists() bool {
 	return false
 }
 
-// getEnv retrieves the value of `key` or falls back to `fallback`.
+// loadEnvSetting retrieves the value of `key` or falls back to `fallback`.
 // Logs a fatal error if neither is set or empty.
-func getEnv(key, fallback string) string {
+func loadEnvSetting(key, fallback string) string {
 	value := os.Getenv(key)
 	if value == "" {
 		value = os.Getenv(fallback)
@@ -51,7 +51,7 @@ func getEnv(key, fallback string) string {
 
 // openEditor opens a file in the editor specified by "EDITOR" or "GRUN_EDITOR".
 func openEditor(file string) {
-	editor := getEnv("EDITOR", "GRUN_EDITOR")
+	editor := loadEnvSetting("EDITOR", "GRUN_EDITOR")
 
 	cmd := exec.Command(editor, file)
 	cmd.Stdout = os.Stdout
@@ -82,30 +82,30 @@ func main() {
 		actionConfig    = flag.Bool("sample-config", false, "Print a sample config.json")
 		actionLanguages = flag.Bool("languages", false, "List all supported language commands")
 		flagVerbose     = flag.Bool("v", false, "Show execution commands")
-		flagLabel       = flag.String("label", "", "Optional label for commands or files")
-		flagPathDB      = flag.Bool("db-path", false, "Database path")
+		flagLabel       = flag.String("label", "", "Optional label for commands or files (example: -label=mycmd)")
+		flagPathDB      = flag.Bool("db-path", false, "Show database path")
 
 		// RUN COMMANDS
-		actionRun       = flag.String("run", "", "Execute a command")
-		actionAdd       = flag.String("add", "", "Adds the command to the history without executing")
-		actionSelect    = flag.Bool("select", false, "Select and execute a command from the directory list")
-		actionHistory   = flag.Bool("history", false, "Select and execute a command from the full history")
-		actionEdit      = flag.Bool("edit", false, "Edit a selected command. Use with caution.")
-		actionLast      = flag.Bool("last", false, "Show the last command in the current directory")
+		actionRun       = flag.String("run", "", "Execute a command (example: -run='ls -la')")
+		actionAdd       = flag.String("add", "", "Add command to history without executing (example: -add='echo hi')")
+		actionSelect    = flag.Bool("select", false, "Select and execute a command from directory list")
+		actionHistory   = flag.Bool("history", false, "Select and execute a command from full history")
+		actionEdit      = flag.Bool("edit", false, "Edit a selected command")
+		actionLast      = flag.Bool("last", false, "Show last command in current directory")
 		actionRemoveDir = flag.Bool("remove-directory", false, "Delete stored directory commands file")
 		actionRemoveCmd = flag.Bool("remove-command", false, "Delete specific stored command")
-		actionClearAll  = flag.Bool("clear-all", false, "Delete all stored commands")
-		actionClearDir  = flag.Bool("clear-dir", false, "Delete current directory commands")
+		actionDeleteAll = flag.Bool("delete-all", false, "Delete all stored commands")
+		actionDeleteDir = flag.Bool("delete-dir", false, "Delete current directory commands ")
 		flagInteractive = flag.Bool("int", false, "Use interactive shell ($SHELL -i)")
-		flagEnv         = flag.String("env", "", "Save current environment for command")
+		flagEnv         = flag.String("env", "", "Save environment variables for the command (example: -env FOO=bar)")
 
 		// TEMP FILES
-		actionNewTemp    = flag.String("new", "", "Create a new temporary file for the specified language")
-		flagTempName     = flag.String("name", "", "Defined custom name for temporary file")
+		actionNewTemp    = flag.String("new", "", "Create a new temporary file for the specified language (example: -new go)")
+		flagTempName     = flag.String("name", "", "Custom name for temporary file (example: -name myscript)")
 		actionSelectTemp = flag.Bool("select-temp", false, "Select a recently created temporary file")
-		actionClearTemp  = flag.Bool("clear-temp", false, "Delete all temporary files")
-		flagOutputDir    = flag.String("out", "", "Specify an output directory for the temporary file")
-		actionTempDir    = flag.Bool("tempdir", false, "Show the temporary file directory path")
+		actionDeleteTemp = flag.Bool("delete-temp", false, "Delete all temporary files")
+		flagOutputDir    = flag.String("out", "", "Specify output directory for temporary file (example: -out /tmp)")
+		actionTempDir    = flag.Bool("tempdir", false, "Show temporary file directory path")
 	)
 
 	flag.Usage = usage
@@ -164,7 +164,7 @@ func main() {
 		os.Exit(0)
 
 	// TEMP FILES
-	case *actionClearTemp:
+	case *actionDeleteTemp:
 		DeleteTempFiles(GetTempFiles(config.TempDir))
 		os.Exit(0)
 
@@ -204,7 +204,7 @@ func main() {
 		fmt.Print(command)
 		os.Exit(0)
 
-	case *actionClearAll:
+	case *actionDeleteAll:
 		if !requestConfirmation() {
 			fmt.Println("Abort")
 			os.Exit(0)
@@ -217,7 +217,7 @@ func main() {
 		fmt.Println("History cleared.")
 		os.Exit(0)
 
-	case *actionClearDir:
+	case *actionDeleteDir:
 		if !requestConfirmation() {
 			fmt.Println("Abort")
 			os.Exit(0)

@@ -2,24 +2,25 @@ all: test build
 
 BIN=grun
 BUILD=./build/$(BIN)
+SRC=./src
 
 build:
-	go build -o $(BUILD) -v -ldflags "-w -s"
+	cd $(SRC) && go build -o ../$(BUILD) -v -ldflags "-w -s"
 
 test:
-	go test -v ./... -shuffle on -count=2
+	cd $(SRC) && grc go test -v ./...
 
 clean:
-	go clean
+	go clean $(SRC)
 	rm -f $(BUILD)
 
 run: build
 	$(BUILD)
 
 install:
-	go install
+	cd $(SRC) && go install
 
 lint:
-	staticcheck ./...
+	cd $(SRC) && staticcheck ./...
 
 .PHONY: all build test clean run deps install lint

@@ -190,7 +190,7 @@ func TestGrunIntegration(t *testing.T) {
 		}
 
 		// Clear directory history (automatically confirm with 'y')
-		cmd := exec.Command(grunBinary, "-clear-dir")
+		cmd := exec.Command(grunBinary, "-delete-dir")
 		cmd.Dir = workDir
 		cmd.Stdin = strings.NewReader("y\n")
 
