@@ -15,6 +15,21 @@
                 "    main()"
             ]
         },
+        "rs": {
+            "exec": [
+                "rustc",
+                "$file",
+                "-o",
+                "$tempdir/main.out",
+                "&&",
+                "$tempdir/main.out"
+            ],
+            "snippet": [
+                "fn main() {",
+                "    println!(\"Hello from rust\");",
+                "}"
+            ]
+        },
         "rb": {
             "exec": [
                 "ruby",
