@@ -1,6 +1,6 @@
 all: test build
 
-BIN=grun
+BIN=galias
 BUILD=./build/$(BIN)
 
 build:

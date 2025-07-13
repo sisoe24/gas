@@ -1,4 +1,4 @@
-module github.com/sisoe24/grun
+module github.com/sisoe24/galias
 
 go 1.24.1
 

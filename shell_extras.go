@@ -6,6 +6,14 @@ import (
 	"os/exec"
 )
 
+func fzfExists() bool {
+	if _, err := exec.LookPath("fzf"); err == nil {
+		return true
+	}
+	fmt.Fprintf(os.Stderr, "fzf is not found in PATH\n")
+	return false
+}
+
 func batExists() bool {
 	if _, err := exec.LookPath("bat"); err == nil {
 		return true
@@ -14,7 +22,7 @@ func batExists() bool {
 }
 
 func getScriptPreviewCommand(index int) string {
-	if envCmd := os.Getenv("GRUN_SCRIPT_PREVIEW_CMD"); envCmd != "" {
+	if envCmd := os.Getenv("GALIAS_SCRIPT_PREVIEW_CMD"); envCmd != "" {
 		return envCmd
 	}
 
@@ -28,7 +36,7 @@ func getScriptPreviewCommand(index int) string {
 }
 
 func getFzfPreviewCommand(index int) string {
-	if envCmd := os.Getenv("GRUN_FZF_PREVIEW_CMD"); envCmd != "" {
+	if envCmd := os.Getenv("GALIAS_FZF_PREVIEW_CMD"); envCmd != "" {
 		return envCmd
 	}
 

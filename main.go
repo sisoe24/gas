@@ -2,23 +2,19 @@ package main
 
 import (
 	"bufio"
-	"embed"
 	"errors"
 	"flag"
 	"fmt"
 	"log"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 )
 
-//go:embed template/grun.json
-var embeddedConfig embed.FS
-
 const (
-	APP_NAME         = "grun"
-	CONFIG_FILE_NAME = "template/grun.json"
-	DB_FILE_NAME     = "grun.sqlite"
+	APP_NAME     = "galias"
+	DB_FILE_NAME = "galias.sqlite"
 )
 
 func requestConfirmation() bool {
@@ -26,14 +22,6 @@ func requestConfirmation() bool {
 	reader := bufio.NewReader(os.Stdin)
 	text, _ := reader.ReadString('\n')
 	return strings.TrimSpace(text) == "y"
-}
-
-func fzfExists() bool {
-	if _, err := exec.LookPath("fzf"); err == nil {
-		return true
-	}
-	fmt.Fprintf(os.Stderr, "fzf is not found in PATH\n")
-	return false
 }
 
 // loadEnvSetting retrieves the value of `key` or falls back to `fallback`.
@@ -49,9 +37,9 @@ func loadEnvSetting(key, fallback string) string {
 	return value
 }
 
-// openEditor opens a file in the editor specified by "EDITOR" or "GRUN_EDITOR".
+// openEditor opens a file in the editor specified by "EDITOR" or "GALIAS_EDITOR".
 func openEditor(file string) {
-	editor := loadEnvSetting("EDITOR", "GRUN_EDITOR")
+	editor := loadEnvSetting("EDITOR", "GALIAS_EDITOR")
 
 	cmd := exec.Command(editor, file)
 	cmd.Stdout = os.Stdout
@@ -79,11 +67,9 @@ func handleError(err error, message string) bool {
 func main() {
 	var (
 		// UTILS
-		actionConfig    = flag.Bool("sample-config", false, "Print a sample config.json")
-		actionLanguages = flag.Bool("languages", false, "List all supported language commands")
-		flagVerbose     = flag.Bool("v", false, "Show execution commands")
-		flagLabel       = flag.String("label", "", "Optional label for commands or files (example: -label=mycmd)")
-		flagPathDB      = flag.Bool("db-path", false, "Show database path")
+		flagVerbose = flag.Bool("v", false, "Show execution commands")
+		flagLabel   = flag.String("label", "", "Optional label for commands or files (example: -label=mycmd)")
+		flagPathDB  = flag.Bool("db-path", false, "Show database path")
 
 		// RUN COMMANDS
 		actionRun       = flag.String("run", "", "Execute a command (example: -run='ls -la')")
@@ -98,14 +84,6 @@ func main() {
 		actionDeleteDir = flag.Bool("delete-dir", false, "Delete current directory commands ")
 		flagInteractive = flag.Bool("int", false, "Use interactive shell ($SHELL -i)")
 		flagEnv         = flag.String("env", "", "Save environment variables for the command (example: -env FOO=bar)")
-
-		// TEMP FILES
-		actionNewTemp    = flag.String("new", "", "Create a new temporary file for the specified language (example: -new go)")
-		flagTempName     = flag.String("name", "", "Custom name for temporary file (example: -name myscript)")
-		actionSelectTemp = flag.Bool("select-temp", false, "Select a recently created temporary file")
-		actionDeleteTemp = flag.Bool("delete-temp", false, "Delete all temporary files")
-		flagOutputDir    = flag.String("out", "", "Specify output directory for temporary file (example: -out /tmp)")
-		actionTempDir    = flag.Bool("tempdir", false, "Show temporary file directory path")
 	)
 
 	flag.Usage = usage
@@ -120,84 +98,35 @@ func main() {
 		flagArgs += " " + arg
 	}
 
-	defaultConfig, err := embeddedConfig.ReadFile(CONFIG_FILE_NAME)
-	if err != nil {
-		log.Fatalf("error loading embedded %s: %v", CONFIG_FILE_NAME, err)
-	}
+	// defaultConfig, err := embeddedConfig.ReadFile(CONFIG_FILE_NAME)
+	// if err != nil {
+	// 	log.Fatalf("error loading embedded %s: %v", CONFIG_FILE_NAME, err)
+	// }
 
 	configRoot := getConfigDir()
-	config := loadConfig(configRoot, defaultConfig)
+	// config := loadConfig(configRoot, defaultConfig)
+	dbFilePath := os.Getenv("GALIAS_DB_PATH")
+	if dbFilePath == "" {
+		dbFilePath = filepath.Join(configRoot, DB_FILE_NAME)
+	}
 
-	db, err := OpenGrunDatabase(config.DatabaseFilePath)
+	db, err := OpenGrunDatabase(dbFilePath)
 	if err != nil {
 		log.Fatalf("error opening database: %v\n", err)
 	}
 	defer db.Close()
-
-	config.db = db
 
 	cwd, err := os.Getwd()
 	if err != nil {
 		log.Fatalf("error getting current working directory: %v\n", err)
 	}
 
-	var outputTempDir string
-
-	if *flagOutputDir != "" {
-		outputTempDir = *flagOutputDir
-	} else {
-		outputTempDir = config.TempDir
-	}
-
 	switch {
-	// UTILS
-	case *actionConfig:
-		fmt.Println(getSampleConfig())
-		os.Exit(0)
 
 	case *flagPathDB:
-		fmt.Println(config.DatabaseFilePath)
+		fmt.Println(dbFilePath)
 		os.Exit(0)
 
-	case *actionLanguages:
-		listLanguages(config)
-		os.Exit(0)
-
-	// TEMP FILES
-	case *actionDeleteTemp:
-		DeleteTempFiles(GetTempFiles(config.TempDir))
-		os.Exit(0)
-
-	case *actionTempDir:
-		fmt.Println(outputTempDir)
-		os.Exit(0)
-
-	case *actionSelectTemp:
-		if !fzfExists() {
-			return
-		}
-		file, err := SelectTempFile(GetTempFiles(config.TempDir))
-		if !handleError(err, "error selecting temporary file") {
-			return
-		}
-		openEditor(file)
-		os.Exit(0)
-
-	case *actionNewTemp != "":
-		ext := *actionNewTemp
-		lang, ok := config.LanguageProfilesMap[ext]
-		if !ok {
-			listLanguages(config)
-			log.Fatalf("Invalid extension: %s\n", ext)
-		}
-		filePath, err := CreateTempFile(lang, outputTempDir, ext, *flagTempName, *flagLabel)
-		if err != nil {
-			log.Fatalf("error creating temporary file: %v\n", err)
-		}
-		openEditor(filePath)
-		os.Exit(0)
-
-	// RUN COMMANDS
 	case *actionLast:
 		command, err := db.GetDirectoryCommand(cwd)
 		if !handleError(err, "error getting directory command") {
@@ -295,7 +224,7 @@ func main() {
 			}
 		}
 
-		processCommand(config, record, *flagVerbose)
+		processCommand(*db, record, *flagVerbose)
 		os.Exit(0)
 
 	case *actionSelect:
@@ -306,7 +235,7 @@ func main() {
 		if !handleError(err, "error selecting from directory") {
 			return
 		}
-		processCommand(config, cmd, *flagVerbose)
+		processCommand(*db, cmd, *flagVerbose)
 		os.Exit(0)
 
 	case *actionHistory:
@@ -317,12 +246,12 @@ func main() {
 		if !handleError(err, "error selecting from history") {
 			return
 		}
-		processCommand(config, cmd, *flagVerbose)
+		processCommand(*db, cmd, *flagVerbose)
 		os.Exit(0)
 
 	}
 
-	// this is when running grun without arguments (args[0] is always the executable)
+	// this is when running galias without arguments (args[0] is always the executable)
 	if len(os.Args) > 1 {
 		return
 	}
@@ -331,14 +260,14 @@ func main() {
 	if !handleError(err, "error getting directory command") {
 		return
 	}
-	processCommand(config, command, *flagVerbose)
+	processCommand(*db, command, *flagVerbose)
 }
 
 func usage() {
 	fmt.Fprintln(os.Stdout, `
 A lightweight CLI tool for managing files across multiple programming languages.
 
-Temporary path defaults to system tmp unless GRUN_OUTPUT is set in the environment.
+Temporary path defaults to system tmp unless GALIAS_OUTPUT is set in the environment.
   `)
 	flag.PrintDefaults()
 }

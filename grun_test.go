@@ -10,7 +10,7 @@ import (
 
 func TestGrunIntegration(t *testing.T) {
 	// Create a temporary directory for this test
-	testDir, err := os.MkdirTemp("", "grun_test_*")
+	testDir, err := os.MkdirTemp("", "galias_test_*")
 	if err != nil {
 		t.Fatalf("Failed to create temp dir: %v", err)
 	}
@@ -23,18 +23,18 @@ func TestGrunIntegration(t *testing.T) {
 	os.Setenv("HOME", testHome)
 	defer os.Setenv("HOME", oldHome)
 
-	// Set environment variables for grun
-	os.Setenv("GRUN_TEMP_DIR", filepath.Join(testDir, "temp"))
-	os.Setenv("GRUN_HISTORY_PATH", filepath.Join(testDir, "grun_test.sqlite"))
+	// Set environment variables for galias
+	os.Setenv("GALIAS_TEMP_DIR", filepath.Join(testDir, "temp"))
+	os.Setenv("GALIAS_DB_PATH", filepath.Join(testDir, "galias_test.sqlite"))
 	defer func() {
-		os.Unsetenv("GRUN_TEMP_DIR")
-		os.Unsetenv("GRUN_HISTORY_PATH")
+		os.Unsetenv("GALIAS_TEMP_DIR")
+		os.Unsetenv("GALIAS_DB_PATH")
 	}()
 
-	// Build the grun binary
-	grunBinary := filepath.Join(testDir, "grun")
-	if err := exec.Command("go", "build", "-o", grunBinary, ".").Run(); err != nil {
-		t.Fatalf("Failed to build grun: %v", err)
+	// Build the galias binary
+	galiasBinary := filepath.Join(testDir, "galias")
+	if err := exec.Command("go", "build", "-o", galiasBinary, ".").Run(); err != nil {
+		t.Fatalf("Failed to build galias: %v", err)
 	}
 
 	// Create a test working directory
@@ -43,9 +43,9 @@ func TestGrunIntegration(t *testing.T) {
 		t.Fatalf("Failed to create work dir: %v", err)
 	}
 
-	// Helper function to run grun commands
+	// Helper function to run galias commands
 	runGrun := func(args ...string) (string, string, error) {
-		cmd := exec.Command(grunBinary, args...)
+		cmd := exec.Command(galiasBinary, args...)
 		cmd.Dir = workDir
 
 		var stdout, stderr strings.Builder
@@ -95,7 +95,7 @@ func TestGrunIntegration(t *testing.T) {
 	})
 
 	t.Run("Run command without arguments (last command)", func(t *testing.T) {
-		// Running grun without arguments should execute the last command
+		// Running galias without arguments should execute the last command
 		stdout, stderr, err := runGrun()
 		if err != nil {
 			t.Fatalf("Failed to run last command: %v, stderr: %s", err, stderr)
@@ -128,24 +128,6 @@ func TestGrunIntegration(t *testing.T) {
 		}
 	})
 
-	t.Run("Create and check temp file", func(t *testing.T) {
-		// Check temp directory path
-		stdout, stderr, err := runGrun("-tempdir")
-		if err != nil {
-			t.Fatalf("Failed to get tempdir: %v, stderr: %s", err, stderr)
-		}
-
-		expectedTempDir := filepath.Join(testDir, "temp")
-		if !strings.Contains(stdout, expectedTempDir) {
-			t.Errorf("Expected temp dir %s, got: %s", expectedTempDir, stdout)
-		}
-
-		// Verify temp directory exists
-		if _, err := os.Stat(expectedTempDir); os.IsNotExist(err) {
-			t.Errorf("Temp directory should exist: %s", expectedTempDir)
-		}
-	})
-
 	t.Run("Database path", func(t *testing.T) {
 		// Check database path
 		stdout, stderr, err := runGrun("-db-path")
@@ -153,7 +135,7 @@ func TestGrunIntegration(t *testing.T) {
 			t.Fatalf("Failed to get db path: %v, stderr: %s", err, stderr)
 		}
 
-		expectedDBPath := filepath.Join(testDir, "grun_test.sqlite")
+		expectedDBPath := filepath.Join(testDir, "galias_test.sqlite")
 		if !strings.Contains(stdout, expectedDBPath) {
 			t.Errorf("Expected db path %s, got: %s", expectedDBPath, stdout)
 		}
@@ -161,19 +143,6 @@ func TestGrunIntegration(t *testing.T) {
 		// Verify database file exists
 		if _, err := os.Stat(expectedDBPath); os.IsNotExist(err) {
 			t.Errorf("Database file should exist: %s", expectedDBPath)
-		}
-	})
-
-	t.Run("List languages", func(t *testing.T) {
-		// List supported languages
-		stdout, stderr, err := runGrun("-languages")
-		if err != nil {
-			t.Fatalf("Failed to list languages: %v, stderr: %s", err, stderr)
-		}
-
-		// Should contain some default languages from embedded config
-		if !strings.Contains(stdout, "Ext.") || !strings.Contains(stdout, "Command") {
-			t.Errorf("Expected language listing format, got: %s", stdout)
 		}
 	})
 
@@ -190,7 +159,7 @@ func TestGrunIntegration(t *testing.T) {
 		}
 
 		// Clear directory history (automatically confirm with 'y')
-		cmd := exec.Command(grunBinary, "-delete-dir")
+		cmd := exec.Command(galiasBinary, "-delete-dir")
 		cmd.Dir = workDir
 		cmd.Stdin = strings.NewReader("y\n")
 

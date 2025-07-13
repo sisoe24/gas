@@ -23,7 +23,6 @@ type CommandDB struct {
 	Label               string
 	Cmd                 string
 	Directory           string
-	Language            string
 	UseInteractiveShell bool
 	Status              string
 	ExitCode            int
@@ -40,7 +39,6 @@ func (c CommandDB) String() string {
 	s += fmt.Sprintf("Directory          : %s\n", c.Directory)
 	s += fmt.Sprintf("Status             : %s\n", c.Status)
 	s += fmt.Sprintf("ExitCode           : %d\n", c.ExitCode)
-	s += fmt.Sprintf("Language           : %s\n", c.Language)
 	s += fmt.Sprintf("Load Shell Profile : %v\n", c.UseInteractiveShell)
 	return s
 }
@@ -68,17 +66,10 @@ func GenerateID(c CommandDB) string {
 func NewCommand(dir, cmdStr, label, env string, interactive bool) CommandDB {
 
 	cmdStr = strings.TrimSpace(cmdStr)
-	language := filepath.Ext(strings.Split(cmdStr, " ")[0])
-	if language != "" {
-		// remove dot from extension
-		language = language[1:]
-	}
-
 	cmd := CommandDB{
 		Label:               label,
 		Cmd:                 cmdStr,
 		UseInteractiveShell: interactive,
-		Language:            language,
 		Directory:           dir,
 		Env:                 env,
 	}
@@ -88,42 +79,41 @@ func NewCommand(dir, cmdStr, label, env string, interactive bool) CommandDB {
 
 }
 
-type HistoryManager struct {
+type DatabaseHistory struct {
 	db *sql.DB
 }
 
-func (h *HistoryManager) Close() error {
+func (h *DatabaseHistory) Close() error {
 	return h.db.Close()
 }
 
-func (h *HistoryManager) DeleteAllHistory() error {
-	_, err := h.db.Exec("DELETE FROM commands")
+func (h *DatabaseHistory) DeleteAllHistory() error {
+	_, err := h.db.Exec("DELETE FROM history")
 	if err != nil {
 		return err
 	}
 	return nil
 }
 
-func (h *HistoryManager) DeleteDirectoryHistory(cwd string) error {
-	_, err := h.db.Exec("DELETE FROM commands WHERE directory = ?", cwd)
+func (h *DatabaseHistory) DeleteDirectoryHistory(cwd string) error {
+	_, err := h.db.Exec("DELETE FROM history WHERE directory = ?", cwd)
 	if err != nil {
 		return err
 	}
 	return nil
 }
 
-func (h *HistoryManager) GetDirectoryCommand(cwd string) (CommandDB, error) {
+func (h *DatabaseHistory) GetDirectoryCommand(cwd string) (CommandDB, error) {
 	var command CommandDB
 
 	row := h.db.QueryRow(`
-		SELECT * FROM commands WHERE directory = ? ORDER BY timestamp DESC LIMIT 1
+		SELECT * FROM history WHERE directory = ? ORDER BY timestamp DESC LIMIT 1
 	`, cwd)
 	err := row.Scan(
 		&command.ID,
 		&command.Label,
 		&command.Cmd,
 		&command.Directory,
-		&command.Language,
 		&command.UseInteractiveShell,
 		&command.Status,
 		&command.ExitCode,
@@ -140,15 +130,15 @@ func (h *HistoryManager) GetDirectoryCommand(cwd string) (CommandDB, error) {
 	return command, nil
 }
 
-func (h *HistoryManager) DeleteCommand(command CommandDB) error {
-	_, err := h.db.Exec("DELETE FROM commands WHERE id = ?", command.ID)
+func (h *DatabaseHistory) DeleteCommand(command CommandDB) error {
+	_, err := h.db.Exec("DELETE FROM history WHERE id = ?", command.ID)
 	if err != nil {
 		return err
 	}
 	return nil
 }
 
-func (h *HistoryManager) GetCommands(query string, args ...any) ([]CommandDB, error) {
+func (h *DatabaseHistory) GetCommands(query string, args ...any) ([]CommandDB, error) {
 	rows, err := h.db.Query(query, args...)
 	if err != nil {
 		return []CommandDB{}, err
@@ -164,7 +154,6 @@ func (h *HistoryManager) GetCommands(query string, args ...any) ([]CommandDB, er
 			&command.Label,
 			&command.Cmd,
 			&command.Directory,
-			&command.Language,
 			&command.UseInteractiveShell,
 			&command.Status,
 			&command.ExitCode,
@@ -185,9 +174,9 @@ func (h *HistoryManager) GetCommands(query string, args ...any) ([]CommandDB, er
 
 }
 
-func (h *HistoryManager) FindFromLabel(cwd, label string) (CommandDB, error) {
+func (h *DatabaseHistory) FindFromLabel(cwd, label string) (CommandDB, error) {
 	commands, err := h.GetCommands(`
-		SELECT * FROM commands WHERE label = ? ORDER BY timestamp DESC
+		SELECT * FROM history WHERE label = ? ORDER BY timestamp DESC
 	`, label)
 	if err != nil {
 		return CommandDB{}, err
@@ -204,7 +193,7 @@ func (h *HistoryManager) FindFromLabel(cwd, label string) (CommandDB, error) {
 	return commands[0], nil
 }
 
-func (h *HistoryManager) DeleteMultipleCommands(columnName string, values []string) error {
+func (h *DatabaseHistory) DeleteMultipleCommands(columnName string, values []string) error {
 	// Create placeholders for the query (?, ?, ?, etc.)
 	placeholders := make([]string, len(values))
 	for i := range placeholders {
@@ -225,9 +214,9 @@ func (h *HistoryManager) DeleteMultipleCommands(columnName string, values []stri
 	return err
 }
 
-func (h *HistoryManager) RemoveDirectoryCommand() error {
+func (h *DatabaseHistory) RemoveDirectoryCommand() error {
 	rows, err := h.db.Query(`
-		SELECT DISTINCT directory FROM commands ORDER BY timestamp DESC
+		SELECT DISTINCT directory FROM history ORDER BY timestamp DESC
 	`)
 	if err != nil {
 		return err
@@ -274,9 +263,9 @@ func (h *HistoryManager) RemoveDirectoryCommand() error {
 	return h.DeleteMultipleCommands("directory", dirs)
 }
 
-func (h *HistoryManager) RemoveCommand(cwd string) error {
+func (h *DatabaseHistory) RemoveCommand(cwd string) error {
 	commands, err := h.GetCommands(`
-		SELECT * FROM commands WHERE directory = ? ORDER BY timestamp DESC`, cwd,
+		SELECT * FROM history WHERE directory = ? ORDER BY timestamp DESC`, cwd,
 	)
 	if err != nil {
 		return err
@@ -336,9 +325,6 @@ func selectCommand(commands []CommandDB) (CommandDB, error) {
 		}
 
 		commandString := filepath.Join(cmd.Directory, cmd.Cmd)
-		if cmd.Language == "" {
-			commandString = fmt.Sprintf("'%s %s'", cmd.Directory, cmd.Cmd)
-		}
 		sb.WriteString(fmt.Sprintf("%-6d %-8s %s\x00%s\n", i, label, commandString, cmd.EncodedString()))
 	}
 
@@ -369,17 +355,17 @@ func selectCommand(commands []CommandDB) (CommandDB, error) {
 
 }
 
-func (h *HistoryManager) SelectFromHistory() (CommandDB, error) {
-	commands, err := h.GetCommands("SELECT * FROM commands ORDER BY timestamp DESC")
+func (h *DatabaseHistory) SelectFromHistory() (CommandDB, error) {
+	commands, err := h.GetCommands("SELECT * FROM history ORDER BY timestamp DESC")
 	if err != nil {
 		return CommandDB{}, err
 	}
 	return selectCommand(commands)
 }
 
-func (h *HistoryManager) SelectFromDirectory(cwd string) (CommandDB, error) {
+func (h *DatabaseHistory) SelectFromDirectory(cwd string) (CommandDB, error) {
 	commands, err := h.GetCommands(`
-		SELECT * FROM commands WHERE directory = ? ORDER BY timestamp DESC
+		SELECT * FROM history WHERE directory = ? ORDER BY timestamp DESC
 	`, cwd)
 	if err != nil {
 		return CommandDB{}, err
@@ -388,7 +374,7 @@ func (h *HistoryManager) SelectFromDirectory(cwd string) (CommandDB, error) {
 
 }
 
-func (h *HistoryManager) EditCommand() (CommandDB, error) {
+func (h *DatabaseHistory) EditCommand() (CommandDB, error) {
 	command, err := h.SelectFromHistory()
 	if err != nil {
 		return CommandDB{}, err
@@ -407,9 +393,9 @@ func (h *HistoryManager) EditCommand() (CommandDB, error) {
 
 }
 
-func (h *HistoryManager) UpdateCommandTimestamp(command CommandDB) error {
+func (h *DatabaseHistory) UpdateCommandTimestamp(command CommandDB) error {
 	_, err := h.db.Exec(`
-		UPDATE commands SET timestamp = datetime('now') where id = ?
+		UPDATE history SET timestamp = datetime('now') where id = ?
 	`, command.ID)
 	if err != nil {
 		return err
@@ -419,17 +405,16 @@ func (h *HistoryManager) UpdateCommandTimestamp(command CommandDB) error {
 
 // UpsertCommand inserts a new command into the database or replaces an existing one
 // with the same ID.
-func (h *HistoryManager) UpsertCommand(command CommandDB) (CommandDB, error) {
+func (h *DatabaseHistory) UpsertCommand(command CommandDB) (CommandDB, error) {
 	_, err := h.db.Exec(`
-	INSERT OR REPLACE INTO commands 
-		(id, label, cmd, directory, language, use_interactive_shell, status, exit_code, env) 
-	VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+	INSERT OR REPLACE INTO history 
+		(id, label, cmd, directory, use_interactive_shell, status, exit_code, env) 
+	VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 	`,
 		command.ID,
 		command.Label,
 		command.Cmd,
 		command.Directory,
-		command.Language,
 		command.UseInteractiveShell,
 		command.Status,
 		command.ExitCode,
@@ -451,7 +436,7 @@ func (h *HistoryManager) UpsertCommand(command CommandDB) (CommandDB, error) {
 // Returns:
 //   - *HistoryManager on success.
 //   - error on failure.
-func OpenGrunDatabase(dbPath string) (*HistoryManager, error) {
+func OpenGrunDatabase(dbPath string) (*DatabaseHistory, error) {
 
 	db, err := sql.Open("sqlite", dbPath)
 	if err != nil {
@@ -459,25 +444,24 @@ func OpenGrunDatabase(dbPath string) (*HistoryManager, error) {
 	}
 
 	_, err = db.Exec(`
-		CREATE TABLE IF NOT EXISTS commands (
+		CREATE TABLE IF NOT EXISTS history (
 			id TEXT PRIMARY KEY,
 			label TEXT,
 			cmd TEXT NOT NULL,
 			directory TEXT NOT NULL,
-			language TEXT,
 			use_interactive_shell INTEGER,
 			status TEXT,
 			exit_code INTEGER,
 			timestamp TEXT DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')) NOT NULL,
 			env TEXT
 		);
-		CREATE INDEX IF NOT EXISTS idx_commands_timestamp ON commands(timestamp);
-		CREATE INDEX IF NOT EXISTS idx_commands_directory ON commands(directory);
-		CREATE INDEX IF NOT EXISTS idx_commands_label ON commands(label) WHERE label IS NOT NULL AND label != '';
+		CREATE INDEX IF NOT EXISTS idx_commands_timestamp ON history(timestamp);
+		CREATE INDEX IF NOT EXISTS idx_commands_directory ON history(directory);
+		CREATE INDEX IF NOT EXISTS idx_commands_label ON history(label) WHERE label IS NOT NULL AND label != '';
 	`)
 	if err != nil {
 		return nil, err
 	}
 
-	return &HistoryManager{db: db}, nil
+	return &DatabaseHistory{db: db}, nil
 }

@@ -18,11 +18,6 @@ func editCommand(command CommandDB) (CommandDB, error) {
 			"description": "The actual command to execute",
 			"example":     "go build ./...",
 		},
-		"Language": {
-			"value":       command.Language,
-			"description": "The programming or scripting language. Leave empty for shell commands.",
-			"example":     "",
-		},
 		"Use Interactive Shell": {
 			"value":       command.UseInteractiveShell,
 			"description": "Whether to use an interactive shell (true/false)",
@@ -65,7 +60,6 @@ func editCommand(command CommandDB) (CommandDB, error) {
 		Label:               cmd["Label"]["value"].(string),
 		Cmd:                 cmd["Command"]["value"].(string),
 		Directory:           cmd["Directory"]["value"].(string),
-		Language:            cmd["Language"]["value"].(string),
 		UseInteractiveShell: cmd["Use Interactive Shell"]["value"].(bool),
 		Env:                 cmd["Env"]["value"].(string),
 		Status:              command.Status,
