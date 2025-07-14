@@ -428,7 +428,7 @@ func (h *DatabaseHistory) UpsertCommand(command CommandDB) (CommandDB, error) {
 	return command, nil
 }
 
-// OpenGrunDatabase initializes a SQLite database for command history.
+// OpenGaliasDatabase initializes a SQLite database for command history.
 //
 // Parameters:
 //   - dbPath: Path to the SQLite database.
@@ -436,7 +436,7 @@ func (h *DatabaseHistory) UpsertCommand(command CommandDB) (CommandDB, error) {
 // Returns:
 //   - *HistoryManager on success.
 //   - error on failure.
-func OpenGrunDatabase(dbPath string) (*DatabaseHistory, error) {
+func OpenGaliasDatabase(dbPath string) (*DatabaseHistory, error) {
 
 	db, err := sql.Open("sqlite", dbPath)
 	if err != nil {

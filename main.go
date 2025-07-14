@@ -110,7 +110,7 @@ func main() {
 		dbFilePath = filepath.Join(configRoot, DB_FILE_NAME)
 	}
 
-	db, err := OpenGrunDatabase(dbFilePath)
+	db, err := OpenGaliasDatabase(dbFilePath)
 	if err != nil {
 		log.Fatalf("error opening database: %v\n", err)
 	}

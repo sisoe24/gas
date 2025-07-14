@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-func TestGrunIntegration(t *testing.T) {
+func TestGaliasIntegration(t *testing.T) {
 	// Create a temporary directory for this test
 	testDir, err := os.MkdirTemp("", "galias_test_*")
 	if err != nil {
@@ -44,7 +44,7 @@ func TestGrunIntegration(t *testing.T) {
 	}
 
 	// Helper function to run galias commands
-	runGrun := func(args ...string) (string, string, error) {
+	runGalias := func(args ...string) (string, string, error) {
 		cmd := exec.Command(galiasBinary, args...)
 		cmd.Dir = workDir
 
@@ -58,7 +58,7 @@ func TestGrunIntegration(t *testing.T) {
 
 	t.Run("Add and run shell command", func(t *testing.T) {
 		// Add a simple shell command
-		stdout, stderr, err := runGrun("-add", "echo 'hello world'", "-label", "test-echo")
+		stdout, stderr, err := runGalias("-add", "echo 'hello world'", "-label", "test-echo")
 		if err != nil {
 			t.Fatalf("Failed to add command: %v, stderr: %s", err, stderr)
 		}
@@ -68,7 +68,7 @@ func TestGrunIntegration(t *testing.T) {
 		}
 
 		// Run the command by label
-		stdout, stderr, err = runGrun("-run", "test-echo")
+		stdout, stderr, err = runGalias("-run", "test-echo")
 		if err != nil {
 			t.Fatalf("Failed to run command by label: %v, stderr: %s", err, stderr)
 		}
@@ -80,7 +80,7 @@ func TestGrunIntegration(t *testing.T) {
 
 	t.Run("Show last command", func(t *testing.T) {
 		// Get the last command info
-		stdout, stderr, err := runGrun("-last")
+		stdout, stderr, err := runGalias("-last")
 		if err != nil {
 			t.Fatalf("Failed to get last command: %v, stderr: %s", err, stderr)
 		}
@@ -96,7 +96,7 @@ func TestGrunIntegration(t *testing.T) {
 
 	t.Run("Run command without arguments (last command)", func(t *testing.T) {
 		// Running galias without arguments should execute the last command
-		stdout, stderr, err := runGrun()
+		stdout, stderr, err := runGalias()
 		if err != nil {
 			t.Fatalf("Failed to run last command: %v, stderr: %s", err, stderr)
 		}
@@ -108,7 +108,7 @@ func TestGrunIntegration(t *testing.T) {
 
 	t.Run("Add command with environment variables", func(t *testing.T) {
 		// Add a command with environment variables
-		stdout, stderr, err := runGrun("-add", "echo $TEST_VAR", "-env", "TEST_VAR=integration_test", "-label", "env-test")
+		stdout, stderr, err := runGalias("-add", "echo $TEST_VAR", "-env", "TEST_VAR=integration_test", "-label", "env-test")
 		if err != nil {
 			t.Fatalf("Failed to add command with env: %v, stderr: %s", err, stderr)
 		}
@@ -118,7 +118,7 @@ func TestGrunIntegration(t *testing.T) {
 		}
 
 		// Run the command
-		stdout, stderr, err = runGrun("-run", "env-test")
+		stdout, stderr, err = runGalias("-run", "env-test")
 		if err != nil {
 			t.Fatalf("Failed to run command with env: %v, stderr: %s", err, stderr)
 		}
@@ -130,7 +130,7 @@ func TestGrunIntegration(t *testing.T) {
 
 	t.Run("Database path", func(t *testing.T) {
 		// Check database path
-		stdout, stderr, err := runGrun("-db-path")
+		stdout, stderr, err := runGalias("-db-path")
 		if err != nil {
 			t.Fatalf("Failed to get db path: %v, stderr: %s", err, stderr)
 		}
@@ -150,10 +150,10 @@ func TestGrunIntegration(t *testing.T) {
 
 		// time.Sleep(1 * time.Second)
 		// First, add a command to have something to clear
-		runGrun("-add", "echo 'to be cleared'", "-label", "clear-test")
+		runGalias("-add", "echo 'to be cleared'", "-label", "clear-test")
 
 		// Verify it exists
-		stdout, _, _ := runGrun("-last")
+		stdout, _, _ := runGalias("-last")
 		if !strings.Contains(stdout, "clear-test") {
 			t.Errorf("Command should exist before clearing")
 		}
@@ -171,7 +171,7 @@ func TestGrunIntegration(t *testing.T) {
 		}
 
 		// Verify no commands exist in current directory
-		_, _, err := runGrun("-last")
+		_, _, err := runGalias("-last")
 		if err == nil {
 			t.Errorf("Expected error when no commands exist after clearing")
 		}
