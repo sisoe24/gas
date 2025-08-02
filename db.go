@@ -316,7 +316,7 @@ func (h *DatabaseHistory) EditCommand() (CommandDB, error) {
 		return CommandDB{}, err
 	}
 
-	newCommand, err := command.EditCommand()
+	newCommand, err := command.Edit()
 	if err != nil {
 		return CommandDB{}, err
 	}

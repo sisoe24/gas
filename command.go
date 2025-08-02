@@ -49,7 +49,7 @@ func (c CommandDB) GetEnv() []string {
 	return env
 }
 
-func (c CommandDB) EditCommand() (CommandDB, error) {
+func (c CommandDB) Edit() (CommandDB, error) {
 	// Create a clean structure with config section for editable fields
 	editData := map[string]any{
 		"config": map[string]any{
@@ -89,22 +89,19 @@ func (c CommandDB) EditCommand() (CommandDB, error) {
 		return CommandDB{}, fmt.Errorf("failed to parse edited JSON: %w", err)
 	}
 
-	// Extract values with type checking
 	newCmd := CommandDB{
 		ID:        c.ID,
-		Directory: c.Directory, // Keep original directory
+		Directory: c.Directory,
 		Status:    c.Status,
 		ExitCode:  c.ExitCode,
 		Timestamp: c.Timestamp,
 	}
 
-	// Extract the config section
 	config, ok := result["config"].(map[string]any)
 	if !ok {
 		return CommandDB{}, fmt.Errorf("missing or invalid 'config' section in edited JSON")
 	}
 
-	// Extract values from config section
 	if val, ok := config["label"].(string); ok {
 		newCmd.Label = val
 	}
