@@ -50,31 +50,22 @@ func (c CommandDB) GetEnv() []string {
 }
 
 func (c CommandDB) EditCommand() (CommandDB, error) {
-
-	editableFields := map[string]map[string]any{
-		"Label": {
-			"value":       c.Label,
-			"description": "The label for the command",
-			"example":     "Build Project",
+	// Create a clean structure with config section for editable fields
+	editData := map[string]any{
+		"config": map[string]any{
+			"label":             c.Label,
+			"command":           c.Cmd,
+			"env":               c.Env,
+			"interactive_shell": c.UseInteractiveShell,
 		},
-		"Command": {
-			"value":       c.Cmd,
-			"description": "The actual command to execute",
-			"example":     "go build ./...",
-		},
-		"Use Interactive Shell": {
-			"value":       c.UseInteractiveShell,
-			"description": "Whether to use an interactive shell (true/false)",
-		},
-		"Env": {
-			"value":       c.Env,
-			"description": "Environment variables for the command",
-			"example":     "GOOS=linux DEV=1",
-		},
-		"Directory": {
-			"value":       c.Directory,
-			"description": "Working directory for the command",
-			"example":     "./cmd",
+		"_info_": map[string]any{
+			"_instructions": "Edit the 'config' fields and save to update your command.",
+			"directory":     c.Directory,
+			"examples": map[string]any{
+				"label":   "deploy-staging",
+				"command": "make build && ./deploy.sh",
+				"env":     "ENV=staging DEBUG=true",
+			},
 		},
 	}
 
@@ -87,29 +78,47 @@ func (c CommandDB) EditCommand() (CommandDB, error) {
 	defer f.Close()
 
 	filename := f.Name()
-	writeJSONFile(filename, editableFields)
+	writeJSONFile(filename, editData)
 
 	// edit the command in the editor
 	openEditor(filename)
 
-	var cmd map[string]map[string]any
-
-	err = readJSONFile(filename, &cmd)
+	var result map[string]any
+	err = readJSONFile(filename, &result)
 	if err != nil {
-		return CommandDB{}, err
+		return CommandDB{}, fmt.Errorf("failed to parse edited JSON: %w", err)
 	}
 
-	return CommandDB{
-		ID:                  c.ID,
-		Label:               cmd["Label"]["value"].(string),
-		Cmd:                 cmd["Command"]["value"].(string),
-		Directory:           cmd["Directory"]["value"].(string),
-		UseInteractiveShell: cmd["Use Interactive Shell"]["value"].(bool),
-		Env:                 cmd["Env"]["value"].(string),
-		Status:              c.Status,
-		ExitCode:            c.ExitCode,
-		Timestamp:           c.Timestamp,
-	}, nil
+	// Extract values with type checking
+	newCmd := CommandDB{
+		ID:        c.ID,
+		Directory: c.Directory, // Keep original directory
+		Status:    c.Status,
+		ExitCode:  c.ExitCode,
+		Timestamp: c.Timestamp,
+	}
+
+	// Extract the config section
+	config, ok := result["config"].(map[string]any)
+	if !ok {
+		return CommandDB{}, fmt.Errorf("missing or invalid 'config' section in edited JSON")
+	}
+
+	// Extract values from config section
+	if val, ok := config["label"].(string); ok {
+		newCmd.Label = val
+	}
+	if val, ok := config["command"].(string); ok {
+		newCmd.Cmd = val
+	}
+	if val, ok := config["env"].(string); ok {
+		newCmd.Env = val
+	}
+	if val, ok := config["interactive_shell"].(bool); ok {
+		newCmd.UseInteractiveShell = val
+	}
+
+	return newCmd, nil
 }
 
 func GenerateID(c CommandDB) string {
