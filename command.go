@@ -34,7 +34,7 @@ func (c CommandDB) String() string {
 	return s
 }
 
-func (c CommandDB) EncodedString() string {
+func (c CommandDB) ToBase64() string {
 	return base64.StdEncoding.EncodeToString([]byte(c.String()))
 }
 

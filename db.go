@@ -217,7 +217,7 @@ func (h *DatabaseHistory) RemoveCommand(cwd string) error {
 			i,
 			cmd.Label,
 			cmd.Cmd,
-			cmd.EncodedString(),
+			cmd.ToBase64(),
 			cmd.ID,
 		))
 	}
@@ -261,7 +261,7 @@ func selectCommand(commands []CommandDB) (CommandDB, error) {
 		}
 
 		commandString := filepath.Join(cmd.Directory, cmd.Cmd)
-		sb.WriteString(fmt.Sprintf("%-6d %-8s %s\x00%s\n", i, label, commandString, cmd.EncodedString()))
+		sb.WriteString(fmt.Sprintf("%-6d %-8s %s\x00%s\n", i, label, commandString, cmd.ToBase64()))
 	}
 
 	cmd := exec.Command(
