@@ -1,4 +1,4 @@
-module github.com/sisoe24/galias
+module github.com/sisoe24/gas
 
 go 1.24.1
 

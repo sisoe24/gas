@@ -22,7 +22,7 @@ func batExists() bool {
 }
 
 func getScriptPreviewCommand(index int) string {
-	if envCmd := os.Getenv("GALIAS_SCRIPT_PREVIEW_CMD"); envCmd != "" {
+	if envCmd := os.Getenv("GAS_SCRIPT_PREVIEW_CMD"); envCmd != "" {
 		return envCmd
 	}
 
@@ -36,7 +36,7 @@ func getScriptPreviewCommand(index int) string {
 }
 
 func getFzfPreviewCommand(index int) string {
-	if envCmd := os.Getenv("GALIAS_FZF_PREVIEW_CMD"); envCmd != "" {
+	if envCmd := os.Getenv("GAS_FZF_PREVIEW_CMD"); envCmd != "" {
 		return envCmd
 	}
 

@@ -8,9 +8,9 @@ import (
 	"testing"
 )
 
-func TestGaliasIntegration(t *testing.T) {
+func TestGasIntegration(t *testing.T) {
 	// Create a temporary directory for this test
-	testDir, err := os.MkdirTemp("", "galias_test_*")
+	testDir, err := os.MkdirTemp("", "gas_test_*")
 	if err != nil {
 		t.Fatalf("Failed to create temp dir: %v", err)
 	}
@@ -23,18 +23,18 @@ func TestGaliasIntegration(t *testing.T) {
 	os.Setenv("HOME", testHome)
 	defer os.Setenv("HOME", oldHome)
 
-	// Set environment variables for galias
-	os.Setenv("GALIAS_TEMP_DIR", filepath.Join(testDir, "temp"))
-	os.Setenv("GALIAS_DB_PATH", filepath.Join(testDir, "galias_test.sqlite"))
+	// Set environment variables for gas
+	os.Setenv("GAS_TEMP_DIR", filepath.Join(testDir, "temp"))
+	os.Setenv("GAS_DB_PATH", filepath.Join(testDir, "gas_test.sqlite"))
 	defer func() {
-		os.Unsetenv("GALIAS_TEMP_DIR")
-		os.Unsetenv("GALIAS_DB_PATH")
+		os.Unsetenv("GAS_TEMP_DIR")
+		os.Unsetenv("GAS_DB_PATH")
 	}()
 
-	// Build the galias binary
-	galiasBinary := filepath.Join(testDir, "galias")
-	if err := exec.Command("go", "build", "-o", galiasBinary, ".").Run(); err != nil {
-		t.Fatalf("Failed to build galias: %v", err)
+	// Build the gas binary
+	gasBinary := filepath.Join(testDir, "gas")
+	if err := exec.Command("go", "build", "-o", gasBinary, ".").Run(); err != nil {
+		t.Fatalf("Failed to build gas: %v", err)
 	}
 
 	// Create a test working directory
@@ -43,9 +43,9 @@ func TestGaliasIntegration(t *testing.T) {
 		t.Fatalf("Failed to create work dir: %v", err)
 	}
 
-	// Helper function to run galias commands
-	runGalias := func(args ...string) (string, string, error) {
-		cmd := exec.Command(galiasBinary, args...)
+	// Helper function to run gas commands
+	runGas := func(args ...string) (string, string, error) {
+		cmd := exec.Command(gasBinary, args...)
 		cmd.Dir = workDir
 
 		var stdout, stderr strings.Builder
@@ -58,7 +58,7 @@ func TestGaliasIntegration(t *testing.T) {
 
 	t.Run("Add and run shell command", func(t *testing.T) {
 		// Add a simple shell command
-		stdout, stderr, err := runGalias("-add", "echo 'hello world'", "-label", "test-echo")
+		stdout, stderr, err := runGas("-add", "echo 'hello world'", "-label", "test-echo")
 		if err != nil {
 			t.Fatalf("Failed to add command: %v, stderr: %s", err, stderr)
 		}
@@ -68,7 +68,7 @@ func TestGaliasIntegration(t *testing.T) {
 		}
 
 		// Run the command by label
-		stdout, stderr, err = runGalias("-run", "test-echo")
+		stdout, stderr, err = runGas("-run", "test-echo")
 		if err != nil {
 			t.Fatalf("Failed to run command by label: %v, stderr: %s", err, stderr)
 		}
@@ -80,7 +80,7 @@ func TestGaliasIntegration(t *testing.T) {
 
 	t.Run("Show last command", func(t *testing.T) {
 		// Get the last command info
-		stdout, stderr, err := runGalias("-last")
+		stdout, stderr, err := runGas("-last")
 		if err != nil {
 			t.Fatalf("Failed to get last command: %v, stderr: %s", err, stderr)
 		}
@@ -95,8 +95,8 @@ func TestGaliasIntegration(t *testing.T) {
 	})
 
 	t.Run("Run command without arguments (last command)", func(t *testing.T) {
-		// Running galias without arguments should execute the last command
-		stdout, stderr, err := runGalias()
+		// Running gas without arguments should execute the last command
+		stdout, stderr, err := runGas()
 		if err != nil {
 			t.Fatalf("Failed to run last command: %v, stderr: %s", err, stderr)
 		}
@@ -108,7 +108,7 @@ func TestGaliasIntegration(t *testing.T) {
 
 	t.Run("Add command with environment variables", func(t *testing.T) {
 		// Add a command with environment variables
-		stdout, stderr, err := runGalias("-add", "echo $TEST_VAR", "-env", "TEST_VAR=integration_test", "-label", "env-test")
+		stdout, stderr, err := runGas("-add", "echo $TEST_VAR", "-env", "TEST_VAR=integration_test", "-label", "env-test")
 		if err != nil {
 			t.Fatalf("Failed to add command with env: %v, stderr: %s", err, stderr)
 		}
@@ -118,7 +118,7 @@ func TestGaliasIntegration(t *testing.T) {
 		}
 
 		// Run the command
-		stdout, stderr, err = runGalias("-run", "env-test")
+		stdout, stderr, err = runGas("-run", "env-test")
 		if err != nil {
 			t.Fatalf("Failed to run command with env: %v, stderr: %s", err, stderr)
 		}
@@ -130,12 +130,12 @@ func TestGaliasIntegration(t *testing.T) {
 
 	t.Run("Database path", func(t *testing.T) {
 		// Check database path
-		stdout, stderr, err := runGalias("-db-path")
+		stdout, stderr, err := runGas("-db-path")
 		if err != nil {
 			t.Fatalf("Failed to get db path: %v, stderr: %s", err, stderr)
 		}
 
-		expectedDBPath := filepath.Join(testDir, "galias_test.sqlite")
+		expectedDBPath := filepath.Join(testDir, "gas_test.sqlite")
 		if !strings.Contains(stdout, expectedDBPath) {
 			t.Errorf("Expected db path %s, got: %s", expectedDBPath, stdout)
 		}
@@ -150,16 +150,16 @@ func TestGaliasIntegration(t *testing.T) {
 
 		// time.Sleep(1 * time.Second)
 		// First, add a command to have something to clear
-		runGalias("-add", "echo 'to be cleared'", "-label", "clear-test")
+		runGas("-add", "echo 'to be cleared'", "-label", "clear-test")
 
 		// Verify it exists
-		stdout, _, _ := runGalias("-last")
+		stdout, _, _ := runGas("-last")
 		if !strings.Contains(stdout, "clear-test") {
 			t.Errorf("Command should exist before clearing")
 		}
 
 		// Clear directory history (automatically confirm with 'y')
-		cmd := exec.Command(galiasBinary, "-delete-dir")
+		cmd := exec.Command(gasBinary, "-delete-dir")
 		cmd.Dir = workDir
 		cmd.Stdin = strings.NewReader("y\n")
 
@@ -171,7 +171,7 @@ func TestGaliasIntegration(t *testing.T) {
 		}
 
 		// Verify no commands exist in current directory
-		_, _, err := runGalias("-last")
+		_, _, err := runGas("-last")
 		if err == nil {
 			t.Errorf("Expected error when no commands exist after clearing")
 		}

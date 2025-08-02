@@ -13,8 +13,8 @@ import (
 )
 
 const (
-	APP_NAME     = "galias"
-	DB_FILE_NAME = "galias.sqlite"
+	APP_NAME     = "gas"
+	DB_FILE_NAME = "gas.sqlite"
 )
 
 func requestConfirmation() bool {
@@ -37,9 +37,9 @@ func loadEnvSetting(key, fallback string) string {
 	return value
 }
 
-// openEditor opens a file in the editor specified by "EDITOR" or "GALIAS_EDITOR".
+// openEditor opens a file in the editor specified by "EDITOR" or "GAS_EDITOR".
 func openEditor(file string) {
-	editor := loadEnvSetting("EDITOR", "GALIAS_EDITOR")
+	editor := loadEnvSetting("EDITOR", "GAS_EDITOR")
 
 	cmd := exec.Command(editor, file)
 	cmd.Stdout = os.Stdout
@@ -64,6 +64,20 @@ func handleError(err error, message string) bool {
 	return true
 }
 
+// getConfigDir returns the app's config directory, creating it if needed.
+func getConfigDir() string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		log.Fatal(err)
+	}
+	configDir := filepath.Join(home, ".config", APP_NAME)
+	if err := os.MkdirAll(configDir, 0755); err != nil {
+		log.Fatal(err)
+	}
+
+	return configDir
+}
+
 func main() {
 	var (
 		// UTILS
@@ -78,10 +92,10 @@ func main() {
 		actionHistory   = flag.Bool("history", false, "Select and execute a command from full history")
 		actionEdit      = flag.Bool("edit", false, "Edit a selected command")
 		actionLast      = flag.Bool("last", false, "Show last command in current directory")
-		actionRemoveDir = flag.Bool("remove-directory", false, "Delete stored directory commands file")
-		actionRemoveCmd = flag.Bool("remove-command", false, "Delete specific stored command")
+		actionRemoveDir = flag.Bool("remove-directory", false, "Delete selected store directory commands file")
+		actionRemoveCmd = flag.Bool("remove-command", false, "Delete selected stored command")
 		actionDeleteAll = flag.Bool("delete-all", false, "Delete all stored commands")
-		actionDeleteDir = flag.Bool("delete-dir", false, "Delete current directory commands ")
+		actionDeleteDir = flag.Bool("delete-dir", false, "Delete current directory commands")
 		flagInteractive = flag.Bool("int", false, "Use interactive shell ($SHELL -i)")
 		flagEnv         = flag.String("env", "", "Save environment variables for the command (example: -env FOO=bar)")
 	)
@@ -98,21 +112,14 @@ func main() {
 		flagArgs += " " + arg
 	}
 
-	// defaultConfig, err := embeddedConfig.ReadFile(CONFIG_FILE_NAME)
-	// if err != nil {
-	// 	log.Fatalf("error loading embedded %s: %v", CONFIG_FILE_NAME, err)
-	// }
-
-	configRoot := getConfigDir()
-	// config := loadConfig(configRoot, defaultConfig)
-	dbFilePath := os.Getenv("GALIAS_DB_PATH")
+	dbFilePath := os.Getenv("GAS_DB_PATH")
 	if dbFilePath == "" {
-		dbFilePath = filepath.Join(configRoot, DB_FILE_NAME)
+		dbFilePath = filepath.Join(getConfigDir(), DB_FILE_NAME)
 	}
 
-	db, err := OpenGaliasDatabase(dbFilePath)
+	db, err := OpenDB(dbFilePath)
 	if err != nil {
-		log.Fatalf("error opening database: %v\n", err)
+		log.Fatalf("error opening the database: %v\n", err)
 	}
 	defer db.Close()
 
@@ -251,7 +258,7 @@ func main() {
 
 	}
 
-	// this is when running galias without arguments (args[0] is always the executable)
+	// when running gas without arguments (args[0] is always the executable)
 	if len(os.Args) > 1 {
 		return
 	}
@@ -265,9 +272,7 @@ func main() {
 
 func usage() {
 	fmt.Fprintln(os.Stdout, `
-A lightweight CLI tool for managing files across multiple programming languages.
-
-Temporary path defaults to system tmp unless GALIAS_OUTPUT is set in the environment.
+	# TODO ADD USAGE
   `)
 	flag.PrintDefaults()
 }

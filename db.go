@@ -1,10 +1,7 @@
 package main
 
 import (
-	"crypto/md5"
 	"database/sql"
-	"encoding/base64"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"os"
@@ -17,67 +14,6 @@ import (
 )
 
 var ErrNoCommandFound = errors.New("no command found")
-
-type CommandDB struct {
-	ID                  string
-	Label               string
-	Cmd                 string
-	Directory           string
-	UseInteractiveShell bool
-	Status              string
-	ExitCode            int
-	Timestamp           string
-	Env                 string
-}
-
-func (c CommandDB) String() string {
-	s := fmt.Sprintf("ID                 : %s\n", c.ID)
-	s += fmt.Sprintf("Last Used          : %s\n", c.Timestamp)
-	s += fmt.Sprintf("Label              : %s\n", c.Label)
-	s += fmt.Sprintf("Exec               : %s\n", c.Cmd)
-	s += fmt.Sprintf("Env                : %s\n", c.Env)
-	s += fmt.Sprintf("Directory          : %s\n", c.Directory)
-	s += fmt.Sprintf("Status             : %s\n", c.Status)
-	s += fmt.Sprintf("ExitCode           : %d\n", c.ExitCode)
-	s += fmt.Sprintf("Load Shell Profile : %v\n", c.UseInteractiveShell)
-	return s
-}
-
-func (c CommandDB) EncodedString() string {
-	return base64.StdEncoding.EncodeToString([]byte(c.String()))
-}
-
-func (c CommandDB) GetEnv() []string {
-	var env = make([]string, 0)
-
-	for value := range strings.SplitSeq(c.Env, " ") {
-		value = strings.TrimSpace(value)
-		env = append(env, value)
-	}
-
-	return env
-}
-
-func GenerateID(c CommandDB) string {
-	hash := md5.Sum(fmt.Appendf(nil, "%s%s%s", c.Directory, c.Cmd, c.Env))
-	return hex.EncodeToString(hash[:])
-}
-
-func NewCommand(dir, cmdStr, label, env string, interactive bool) CommandDB {
-
-	cmdStr = strings.TrimSpace(cmdStr)
-	cmd := CommandDB{
-		Label:               label,
-		Cmd:                 cmdStr,
-		UseInteractiveShell: interactive,
-		Directory:           dir,
-		Env:                 env,
-	}
-	cmd.ID = GenerateID(cmd)
-
-	return cmd
-
-}
 
 type DatabaseHistory struct {
 	db *sql.DB
@@ -380,7 +316,7 @@ func (h *DatabaseHistory) EditCommand() (CommandDB, error) {
 		return CommandDB{}, err
 	}
 
-	newCommand, err := editCommand(command)
+	newCommand, err := command.EditCommand()
 	if err != nil {
 		return CommandDB{}, err
 	}
@@ -428,7 +364,7 @@ func (h *DatabaseHistory) UpsertCommand(command CommandDB) (CommandDB, error) {
 	return command, nil
 }
 
-// OpenGaliasDatabase initializes a SQLite database for command history.
+// OpenDB initializes a SQLite database for command history.
 //
 // Parameters:
 //   - dbPath: Path to the SQLite database.
@@ -436,7 +372,7 @@ func (h *DatabaseHistory) UpsertCommand(command CommandDB) (CommandDB, error) {
 // Returns:
 //   - *HistoryManager on success.
 //   - error on failure.
-func OpenGaliasDatabase(dbPath string) (*DatabaseHistory, error) {
+func OpenDB(dbPath string) (*DatabaseHistory, error) {
 
 	db, err := sql.Open("sqlite", dbPath)
 	if err != nil {

@@ -6,7 +6,7 @@ import (
 	"os"
 )
 
-func writeJSONFile(filename string, v interface{}) error {
+func writeJSONFile(filename string, v any) error {
 	data, err := json.MarshalIndent(v, "", "    ")
 	if err != nil {
 		return fmt.Errorf("failed to marshal JSON: %w", err)
@@ -20,7 +20,7 @@ func writeJSONFile(filename string, v interface{}) error {
 	return nil
 }
 
-func readJSONFile(filename string, v interface{}) error {
+func readJSONFile(filename string, v any) error {
 	data, err := os.ReadFile(filename)
 	if err != nil {
 		return fmt.Errorf("failed to read file: %w", err)

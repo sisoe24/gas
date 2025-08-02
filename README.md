@@ -1,10 +1,10 @@
-# galias
+# gas
 
 A simple command runner that remembers what you've done before. Think of it like shell history, but smarter and tied to your current directory.
 
 ## What it does
 
-`galias` helps you run commands and scripts without having to remember the exact syntax every time. It stores what you've run before, so you can just type `galias` to re-run your last command, or give commands labels to run them from anywhere.
+`gas` helps you run commands and scripts without having to remember the exact syntax every time. It stores what you've run before, so you can just type `gas` to re-run your last command, or give commands labels to run them from anywhere.
 
 It's particularly handy when you're jumping between different projects that all have their own build commands, test runners, or scripts.
 
@@ -18,7 +18,7 @@ It's particularly handy when you're jumping between different projects that all 
 ## Installation
 
 ```bash
-go install github.com/sisoe24/galias@latest
+go install github.com/sisoe24/gas@latest
 ```
 
 Optional but recommended:
@@ -29,24 +29,24 @@ Optional but recommended:
 
 **Run a command and remember it:**
 ```bash
-galias -run "npm test"
-```
+gas -run "npm test"
+``****`
 
 **Re-run the last command in this directory:**
 ```bash
-galias
+gas
 ```
 
 **Give a command a label so you can run it from anywhere:**
 ```bash
-galias -run "go test ./..." -label "test-all"
-galias -run test-all  # runs from any directory
+gas -run "go test ./..." -label "test-all"
+gas -run test-all  # runs from any directory
 ```
 
 **Browse and pick from your history:**
 ```bash
-galias -select    # commands from current directory
-galias -history   # commands from all directories
+gas -select    # commands from current directory
+gas -history   # commands from all directories
 ```
 
 ## Examples
@@ -55,54 +55,54 @@ Some real-world usage patterns:
 
 ```bash
 # Set up a build command with a label
-galias -run "make build && make test" -label "build-test"
+gas -run "make build && make test" -label "build-test"
 
 # Run a script with specific environment variables
-galias -run ./deploy.sh -env "ENV=staging" -label "deploy-staging"
+gas -run ./deploy.sh -env "ENV=staging" -label "deploy-staging"
 
 # Run with interactive shell (loads your .bashrc|.zshrc, etc..)
-galias -run myfunction -int
+gas -run myfunction -int
 
 # Just run a one-off command
-galias -run "find . -name '*.go' | xargs wc -l"
+gas -run "find . -name '*.go' | xargs wc -l"
 
-# Later, just type galias to repeat the last command
-galias
+# Later, just type gas to repeat the last command
+gas
 ```
 
 ## Other useful commands
 
 ```bash
-galias -last              # show info about the last command
-galias -edit              # edit a command in your $EDITOR
-galias -clear-dir         # delete command history for current directory
-galias -db-path           # show where the history database is stored
+gas -last              # show info about the last command
+gas -edit              # edit a command in your $EDITOR
+gas -clear-dir         # delete command history for current directory
+gas -db-path           # show where the history database is stored
 ```
 
 ## Environment Variables
 
-1. **`SHELL` or `GALIAS_SHELL`**  
-   - Determines which shell `galias` uses to run commands. For Unix-like systems, `SHELL` is typically set automatically. On Windows, set `GALIAS_SHELL` to your preferred shell (e.g. `powershell.exe` or `pwsh`)
+1. **`SHELL` or `GAS_SHELL`**  
+   - Determines which shell `gas` uses to run commands. For Unix-like systems, `SHELL` is typically set automatically. On Windows, set `GAS_SHELL` to your preferred shell (e.g. `powershell.exe` or `pwsh`)
 
    > [!TIP]
-   > Powershell: `$env:GALIAS_SHELL=(Get-Process -Id $PID).path`
+   > Powershell: `$env:GAS_SHELL=(Get-Process -Id $PID).path`
 
-2. **`EDITOR`** or `GALIAS_EDITOR`
-   - Required to open new files in your default text editor. For Unix-like systems, `SHELL` is typically set automatically. On Windows, set `GALIAS_SHELL` to your preferred editor.
+2. **`EDITOR`** or `GAS_EDITOR`
+   - Required to open new files in your default text editor. For Unix-like systems, `SHELL` is typically set automatically. On Windows, set `GAS_SHELL` to your preferred editor.
 
-3. **`GALIAS_HISTORY_PATH`**  
+3. **`GAS_HISTORY_PATH`**  
    - Overrides the default history file path specified in the config file.
 
-4. **`GALIAS_FZF_PREVIEW_CMD`**  
+4. **`GAS_FZF_PREVIEW_CMD`**  
    - Custom preview command for fzf when browsing command history. The command data is passed as base64-encoded string to handle multiline content.
    - Default: `echo {2} | base64 -d`
    - If `bat` exists: `echo {2} | base64 -d | bat --language=yaml --color=always`
    
    > [!TIP]
-   > Powershell: `$env:GALIAS_FZF_PREVIEW_CMD=(powershell -Command "[System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('{2}'))")`
+   > Powershell: `$env:GAS_FZF_PREVIEW_CMD=(powershell -Command "[System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('{2}'))")`
    > or use WSL: `wsl echo {2} | wsl base64 -d`
 
-5. **`GALIAS_SCRIPT_PREVIEW_CMD`**  
+5. **`GAS_SCRIPT_PREVIEW_CMD`**  
    - Custom preview command for fzf when browsing temporary files.
    - Default: `cat {2}`
    - If `bat` exists: `bat {2} --color=always`

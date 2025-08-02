@@ -4,47 +4,71 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"runtime"
+	"slices"
 	"strings"
 )
 
-// func executeLanguageCommand(
-// 	language languageProfile,
-// 	command CommandDB,
-// 	tempDir string,
-// 	verbose bool,
-// ) error {
-// 	fileCmd := filepath.Join(command.Directory, command.Cmd)
+type shellConfig struct {
+	path string
+	args []string
+}
 
-// 	replacePlaceholders := map[string]string{
-// 		"$file":    fileCmd,
-// 		"$tempdir": tempDir,
-// 	}
+func fileExists(path string) bool {
+	// we are not using os.IsNotExist(err) to check for the error
+	// because fileExists("$@#\n") would return true
+	// since a new line would return a different error
+	if _, err := os.Stat(path); err != nil {
+		return false
+	}
+	return true
+}
 
-// 	execString := strings.Join(language.Exec, " ")
-// 	for placeholder, value := range replacePlaceholders {
-// 		execString = strings.ReplaceAll(execString, placeholder, value)
-// 	}
+// toUnixPath converts Windows file paths to Unix-style paths for WSL.
+// On non-Windows systems, it returns the path unchanged.
+func toUnixPath(path string) string {
+	if runtime.GOOS != "windows" {
+		return path
+	}
 
-// 	shellOpt := getShellConfig(execString, command.UseInteractiveShell)
+	cmds := []string{}
+	for arg := range strings.FieldsSeq(path) {
+		if fileExists(arg) {
+			arg = strings.ReplaceAll(path, "\\", "/")
+		}
+		cmds = append(cmds, arg)
+	}
+	return strings.Join(cmds, " ")
+}
 
-// 	cmd := exec.Command(shellOpt.path, shellOpt.args...)
-// 	cmd.Stdout = os.Stdout
-// 	cmd.Stderr = os.Stderr
-// 	if command.Env != "" {
-// 		cmd.Env = os.Environ()
-// 		cmd.Env = append(cmd.Env, command.GetEnv()...)
-// 	}
+// getShellConfig creates a shellConfig based on the command and interactivity.
+// It uses "SHELL" or "GAS_SHELL" environment variables for the shell path.
+// Supports only unix and powershell.
+func getShellConfig(command string, isInteractive bool) shellConfig {
+	var shellPath string
+	var cmdArgs []string
 
-// 	if verbose {
-// 		fmt.Println(cmd)
-// 	}
+	shellPath = loadEnvSetting("SHELL", "GAS_SHELL")
 
-// 	if err := cmd.Run(); err != nil {
-// 		return err
-// 	}
-// 	return nil
-// }
+	switch {
+	case slices.Contains([]string{"pwsh", "powershell"}, shellPath):
+		if isInteractive {
+			cmdArgs = []string{command}
+		} else {
+			cmdArgs = []string{"-NoProfile", command}
+		}
+	default:
+		command = toUnixPath(command)
 
+		if isInteractive {
+			cmdArgs = []string{"-i", "-c", command}
+		} else {
+			cmdArgs = []string{"-c", command}
+		}
+	}
+
+	return shellConfig{path: shellPath, args: cmdArgs}
+}
 func executeShellCommand(command CommandDB, verbose bool) error {
 	shellOpt := getShellConfig(command.Cmd, command.UseInteractiveShell)
 
@@ -72,14 +96,6 @@ func processCommand(
 	command CommandDB,
 	verbose bool,
 ) {
-	// executeCommand := func() error {
-	// 	if command.Language != "" {
-	// 		language := config.LanguageProfilesMap[command.Language]
-	// 		return executeLanguageCommand(language, command, config.TempDir, verbose)
-	// 	}
-	// 	return executeShellCommand(command, verbose)
-	// }
-
 	if err := executeShellCommand(command, verbose); err != nil {
 		if exitErr, ok := err.(*exec.ExitError); ok {
 			command.ExitCode = exitErr.ExitCode()

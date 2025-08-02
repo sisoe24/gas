@@ -1,6 +1,6 @@
 all: test build
 
-BIN=galias
+BIN=gas
 BUILD=./build/$(BIN)
 
 build:
