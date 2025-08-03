@@ -92,5 +92,8 @@ func selectCommands(commands []TaskCommand, prompt string) ([]TaskCommand, error
 
 func selectCommand(commands []TaskCommand, prompt string) (TaskCommand, error) {
 	command, err := selectCommands(commands, prompt)
+	if err != nil {
+		return TaskCommand{}, err
+	}
 	return command[0], err
 }

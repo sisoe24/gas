@@ -174,7 +174,7 @@ func main() {
 		if err != nil {
 			log.Fatalf("error deleting directory from history: %v\n", err)
 		}
-		fmt.Println("History cleared.")
+		fmt.Println("History cleaned.")
 		os.Exit(0)
 
 	case *actionEdit:
@@ -182,9 +182,10 @@ func main() {
 			return
 		}
 		_, err := db.EditCommand()
-		if err != nil {
-			log.Fatalf("error editing command: %v\n", err)
+		if !handleError(err, "error editing command") {
+			return
 		}
+		fmt.Println("Command edited.")
 		os.Exit(0)
 
 	case *actionRemoveCmd:
