@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"path/filepath"
-	"strconv"
 	"strings"
 
 	_ "modernc.org/sqlite"
@@ -39,8 +37,8 @@ func (h *DatabaseHistory) DeleteDirectoryHistory(cwd string) error {
 	return nil
 }
 
-func (h *DatabaseHistory) GetDirectoryCommand(cwd string) (CommandDB, error) {
-	var command CommandDB
+func (h *DatabaseHistory) GetDirectoryCommand(cwd string) (TaskCommand, error) {
+	var command TaskCommand
 
 	row := h.db.QueryRow(`
 		SELECT * FROM history WHERE directory = ? ORDER BY timestamp DESC LIMIT 1
@@ -58,15 +56,15 @@ func (h *DatabaseHistory) GetDirectoryCommand(cwd string) (CommandDB, error) {
 	)
 	if err != nil {
 		if err == sql.ErrNoRows {
-			return CommandDB{}, errors.New("no match")
+			return TaskCommand{}, errors.New("no match")
 		}
-		return CommandDB{}, err
+		return TaskCommand{}, err
 	}
 
 	return command, nil
 }
 
-func (h *DatabaseHistory) DeleteCommand(command CommandDB) error {
+func (h *DatabaseHistory) DeleteCommand(command TaskCommand) error {
 	_, err := h.db.Exec("DELETE FROM history WHERE id = ?", command.ID)
 	if err != nil {
 		return err
@@ -74,17 +72,17 @@ func (h *DatabaseHistory) DeleteCommand(command CommandDB) error {
 	return nil
 }
 
-func (h *DatabaseHistory) GetCommands(query string, args ...any) ([]CommandDB, error) {
+func (h *DatabaseHistory) GetCommands(query string, args ...any) ([]TaskCommand, error) {
 	rows, err := h.db.Query(query, args...)
 	if err != nil {
-		return []CommandDB{}, err
+		return []TaskCommand{}, err
 	}
 	defer rows.Close()
 
-	commands := make([]CommandDB, 0)
+	commands := make([]TaskCommand, 0)
 
 	for rows.Next() {
-		var command CommandDB
+		var command TaskCommand
 		err := rows.Scan(
 			&command.ID,
 			&command.Label,
@@ -97,25 +95,25 @@ func (h *DatabaseHistory) GetCommands(query string, args ...any) ([]CommandDB, e
 			&command.Env,
 		)
 		if err != nil {
-			return []CommandDB{}, err
+			return []TaskCommand{}, err
 		}
 		commands = append(commands, command)
 	}
 
 	if len(commands) == 0 {
-		return []CommandDB{}, ErrNoCommandFound
+		return []TaskCommand{}, ErrNoCommandFound
 	}
 
 	return commands, nil
 
 }
 
-func (h *DatabaseHistory) FindFromLabel(cwd, label string) (CommandDB, error) {
+func (h *DatabaseHistory) FindFromLabel(cwd, label string) (TaskCommand, error) {
 	commands, err := h.GetCommands(`
 		SELECT * FROM history WHERE label = ? ORDER BY timestamp DESC
 	`, label)
 	if err != nil {
-		return CommandDB{}, err
+		return TaskCommand{}, err
 	}
 
 	// first we check if we have a label in the current directory.
@@ -143,7 +141,7 @@ func (h *DatabaseHistory) DeleteMultipleCommands(columnName string, values []str
 	}
 
 	query := fmt.Sprintf(
-		"DELETE FROM commands WHERE %s IN (%s)",
+		"DELETE FROM history WHERE %s IN (%s)",
 		columnName, strings.Join(placeholders, ","),
 	)
 	_, err := h.db.Exec(query, args...)
@@ -170,11 +168,15 @@ func (h *DatabaseHistory) RemoveDirectoryCommand() error {
 	}
 
 	var sb strings.Builder
-	sb.WriteString("Index | Directory\n")
-	sb.WriteString("──────────────────────────────────────────\n")
+	sb.WriteString("Index Directory\n")
 
 	for i, dir := range directories {
-		sb.WriteString(fmt.Sprintf("%-5d | %s\n", i, dir))
+		sb.WriteString(fmt.Sprintf("%d %s\n", i, dir))
+	}
+
+	s, err := buildFormattedString(sb.String())
+	if err != nil {
+		return err
 	}
 
 	cmd := exec.Command(
@@ -183,7 +185,7 @@ func (h *DatabaseHistory) RemoveDirectoryCommand() error {
 		"--prompt", "🔍 ",
 	)
 
-	cmd.Stdin = strings.NewReader(sb.String())
+	cmd.Stdin = strings.NewReader(s)
 	cmd.Stderr = os.Stderr
 
 	output, err := cmd.Output()
@@ -207,118 +209,47 @@ func (h *DatabaseHistory) RemoveCommand(cwd string) error {
 		return err
 	}
 
-	var sb strings.Builder
-
-	sb.WriteString("Index | Label      | Command\n")
-	sb.WriteString("────────────────────────────\n")
-
-	for i, cmd := range commands {
-		sb.WriteString(fmt.Sprintf("%-5d | %-10s | %s \x00%s\x00%s\n",
-			i,
-			cmd.Label,
-			cmd.Cmd,
-			cmd.ToBase64(),
-			cmd.ID,
-		))
-	}
-
-	cmd := exec.Command(
-		"fzf", "--wrap", "-m", "--header-lines=2",
-		"--delimiter", "\\x00", "--with-nth", "1",
-		"--preview", getFzfPreviewCommand(2),
-		"--preview-window", "up",
-		"--height", "100%", "--border", "--ansi",
-		"--prompt", "🔍 ",
-	)
-
-	cmd.Stdin = strings.NewReader(sb.String())
-	cmd.Stderr = os.Stderr
-
-	output, err := cmd.Output()
+	selectedCommands, err := selectCommands(commands, "Remove Commands")
 	if err != nil {
 		return err
 	}
 
-	result := strings.TrimSpace(string(output))
-
-	ids := make([]string, 0)
-	for line := range strings.SplitSeq(result, "\n") {
-		ids = append(ids, strings.Split(line, "\x00")[1])
+	commandsId := make([]string, 0)
+	for _, command := range selectedCommands {
+		commandsId = append(commandsId, command.ID)
 	}
 
-	return h.DeleteMultipleCommands("id", ids)
+	return h.DeleteMultipleCommands("id", commandsId)
 }
 
-func selectCommand(commands []CommandDB) (CommandDB, error) {
-	var sb strings.Builder
-	sb.WriteString("Index  Label    Command\n")
-	sb.WriteString("──────────────────────────────────────────\n")
-
-	for i, cmd := range commands {
-		label := cmd.Label
-		if label == "" {
-			label = "-"
-		}
-
-		commandString := filepath.Join(cmd.Directory, cmd.Cmd)
-		sb.WriteString(fmt.Sprintf("%-6d %-8s %s\x00%s\n", i, label, commandString, cmd.ToBase64()))
-	}
-
-	cmd := exec.Command(
-		"fzf", "--wrap", "--header-lines=2",
-		"--delimiter", "\\x00", "--with-nth", "1",
-		"--preview", getFzfPreviewCommand(2),
-		"--preview-window", "up",
-		"--height=100%", "--border", "--ansi",
-		"--prompt", "Choose Command → ",
-	)
-
-	cmd.Stdin = strings.NewReader(sb.String())
-	cmd.Stderr = os.Stderr
-
-	output, err := cmd.Output()
-	if err != nil {
-		return CommandDB{}, err
-	}
-
-	strIndex := strings.Split(strings.TrimSpace(string(output)), " ")[0]
-	intIndex, err := strconv.Atoi(strIndex)
-	if err != nil || intIndex < 0 || intIndex >= len(commands) {
-		return CommandDB{}, err
-	}
-
-	return commands[intIndex], nil
-
-}
-
-func (h *DatabaseHistory) SelectFromHistory() (CommandDB, error) {
+func (h *DatabaseHistory) SelectFromHistory() (TaskCommand, error) {
 	commands, err := h.GetCommands("SELECT * FROM history ORDER BY timestamp DESC")
 	if err != nil {
-		return CommandDB{}, err
+		return TaskCommand{}, err
 	}
-	return selectCommand(commands)
+	return selectCommand(commands, "History")
 }
 
-func (h *DatabaseHistory) SelectFromDirectory(cwd string) (CommandDB, error) {
+func (h *DatabaseHistory) SelectFromDirectory(cwd string) (TaskCommand, error) {
 	commands, err := h.GetCommands(`
 		SELECT * FROM history WHERE directory = ? ORDER BY timestamp DESC
 	`, cwd)
 	if err != nil {
-		return CommandDB{}, err
+		return TaskCommand{}, err
 	}
-	return selectCommand(commands)
+	return selectCommand(commands, "Current Directory")
 
 }
 
-func (h *DatabaseHistory) EditCommand() (CommandDB, error) {
+func (h *DatabaseHistory) EditCommand() (TaskCommand, error) {
 	command, err := h.SelectFromHistory()
 	if err != nil {
-		return CommandDB{}, err
+		return TaskCommand{}, err
 	}
 
 	newCommand, err := command.Edit()
 	if err != nil {
-		return CommandDB{}, err
+		return TaskCommand{}, err
 	}
 	newCommand.ID = GenerateID(newCommand)
 
@@ -329,7 +260,7 @@ func (h *DatabaseHistory) EditCommand() (CommandDB, error) {
 
 }
 
-func (h *DatabaseHistory) UpdateCommandTimestamp(command CommandDB) error {
+func (h *DatabaseHistory) UpdateCommandTimestamp(command TaskCommand) error {
 	_, err := h.db.Exec(`
 		UPDATE history SET timestamp = datetime('now') where id = ?
 	`, command.ID)
@@ -341,7 +272,7 @@ func (h *DatabaseHistory) UpdateCommandTimestamp(command CommandDB) error {
 
 // UpsertCommand inserts a new command into the database or replaces an existing one
 // with the same ID.
-func (h *DatabaseHistory) UpsertCommand(command CommandDB) (CommandDB, error) {
+func (h *DatabaseHistory) UpsertCommand(command TaskCommand) (TaskCommand, error) {
 	_, err := h.db.Exec(`
 	INSERT OR REPLACE INTO history 
 		(id, label, cmd, directory, use_interactive_shell, status, exit_code, env) 
@@ -358,7 +289,7 @@ func (h *DatabaseHistory) UpsertCommand(command CommandDB) (CommandDB, error) {
 	)
 
 	if err != nil {
-		return CommandDB{}, err
+		return TaskCommand{}, err
 	}
 
 	return command, nil

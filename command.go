@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-type CommandDB struct {
+type TaskCommand struct {
 	ID                  string
 	Label               string
 	Cmd                 string
@@ -21,7 +21,7 @@ type CommandDB struct {
 	Env                 string
 }
 
-func (c CommandDB) String() string {
+func (c TaskCommand) String() string {
 	s := fmt.Sprintf("ID                 : %s\n", c.ID)
 	s += fmt.Sprintf("Last Used          : %s\n", c.Timestamp)
 	s += fmt.Sprintf("Label              : %s\n", c.Label)
@@ -34,11 +34,13 @@ func (c CommandDB) String() string {
 	return s
 }
 
-func (c CommandDB) ToBase64() string {
+// ToBase64 util method to pack the command information into a string
+// so we it can be preview in the shell from fzf more easily
+func (c TaskCommand) ToBase64() string {
 	return base64.StdEncoding.EncodeToString([]byte(c.String()))
 }
 
-func (c CommandDB) GetEnv() []string {
+func (c TaskCommand) GetEnv() []string {
 	var env = make([]string, 0)
 
 	for value := range strings.SplitSeq(c.Env, " ") {
@@ -49,7 +51,7 @@ func (c CommandDB) GetEnv() []string {
 	return env
 }
 
-func (c CommandDB) Edit() (CommandDB, error) {
+func (c TaskCommand) Edit() (TaskCommand, error) {
 	// Create a clean structure with config section for editable fields
 	editData := map[string]any{
 		"config": map[string]any{
@@ -71,7 +73,7 @@ func (c CommandDB) Edit() (CommandDB, error) {
 
 	f, err := os.CreateTemp("", "edit_command_*.json")
 	if err != nil {
-		return CommandDB{}, err
+		return TaskCommand{}, err
 	}
 
 	defer os.Remove(f.Name())
@@ -86,10 +88,10 @@ func (c CommandDB) Edit() (CommandDB, error) {
 	var result map[string]any
 	err = readJSONFile(filename, &result)
 	if err != nil {
-		return CommandDB{}, fmt.Errorf("failed to parse edited JSON: %w", err)
+		return TaskCommand{}, fmt.Errorf("failed to parse edited JSON: %w", err)
 	}
 
-	newCmd := CommandDB{
+	newCmd := TaskCommand{
 		ID:        c.ID,
 		Directory: c.Directory,
 		Status:    c.Status,
@@ -99,7 +101,7 @@ func (c CommandDB) Edit() (CommandDB, error) {
 
 	config, ok := result["config"].(map[string]any)
 	if !ok {
-		return CommandDB{}, fmt.Errorf("missing or invalid 'config' section in edited JSON")
+		return TaskCommand{}, fmt.Errorf("missing or invalid 'config' section in edited JSON")
 	}
 
 	if val, ok := config["label"].(string); ok {
@@ -118,15 +120,15 @@ func (c CommandDB) Edit() (CommandDB, error) {
 	return newCmd, nil
 }
 
-func GenerateID(c CommandDB) string {
+func GenerateID(c TaskCommand) string {
 	hash := md5.Sum(fmt.Appendf(nil, "%s%s%s", c.Directory, c.Cmd, c.Env))
 	return hex.EncodeToString(hash[:])
 }
 
-func NewCommand(dir, cmdStr, label, env string, interactive bool) CommandDB {
+func NewCommand(dir, cmdStr, label, env string, interactive bool) TaskCommand {
 
 	cmdStr = strings.TrimSpace(cmdStr)
-	cmd := CommandDB{
+	cmd := TaskCommand{
 		Label:               label,
 		Cmd:                 cmdStr,
 		UseInteractiveShell: interactive,

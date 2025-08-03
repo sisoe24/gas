@@ -13,8 +13,9 @@ import (
 )
 
 const (
-	APP_NAME     = "gas"
-	DB_FILE_NAME = "gas.sqlite"
+	APP_NAME      = "gas"
+	DB_FILE_NAME  = "gas.sqlite"
+	DB_TABLE_NAME = "history"
 )
 
 func requestConfirmation() bool {
@@ -78,12 +79,20 @@ func getConfigDir() string {
 	return configDir
 }
 
+func fzfExists() bool {
+	if _, err := exec.LookPath("fzf"); err == nil {
+		return true
+	}
+	fmt.Fprintf(os.Stderr, "fzf is not found in PATH\n")
+	return false
+}
+
 func main() {
 	var (
 		// UTILS
 		flagVerbose = flag.Bool("v", false, "Show execution commands")
 		flagLabel   = flag.String("label", "", "Optional label for commands or files (example: -label=mycmd)")
-		flagPathDB  = flag.Bool("db-path", false, "Show database path")
+		flagPathDB  = flag.Bool("db", false, "Show database path")
 
 		// RUN COMMANDS
 		actionRun       = flag.String("run", "", "Execute a command (example: -run='ls -la')")

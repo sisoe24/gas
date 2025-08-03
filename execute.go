@@ -69,7 +69,7 @@ func getShellConfig(command string, isInteractive bool) shellConfig {
 
 	return shellConfig{path: shellPath, args: cmdArgs}
 }
-func executeShellCommand(command CommandDB, verbose bool) error {
+func executeShellCommand(command TaskCommand, verbose bool) error {
 	shellOpt := getShellConfig(command.Cmd, command.UseInteractiveShell)
 
 	os.Chdir(command.Directory)
@@ -93,7 +93,7 @@ func executeShellCommand(command CommandDB, verbose bool) error {
 
 func processCommand(
 	db DatabaseHistory,
-	command CommandDB,
+	command TaskCommand,
 	verbose bool,
 ) {
 	if err := executeShellCommand(command, verbose); err != nil {
