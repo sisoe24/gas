@@ -159,7 +159,7 @@ func TestGasIntegration(t *testing.T) {
 		}
 
 		// Clear directory history (automatically confirm with 'y')
-		cmd := exec.Command(gasBinary, "-delete-dir")
+		cmd := exec.Command(gasBinary, "-delete-directory-commands")
 		cmd.Dir = workDir
 		cmd.Stdin = strings.NewReader("y\n")
 
