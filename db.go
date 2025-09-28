@@ -171,7 +171,7 @@ func (h *DatabaseHistory) RemoveDirectoryCommand() error {
 	sb.WriteString("Index Directory\n")
 
 	for i, dir := range directories {
-		sb.WriteString(fmt.Sprintf("%d %s\n", i, dir))
+		sb.WriteString(fmt.Sprintf("%d '%s'\n", i, dir))
 	}
 
 	s, err := buildFormattedString(sb.String())
@@ -196,8 +196,14 @@ func (h *DatabaseHistory) RemoveDirectoryCommand() error {
 
 	dirs := make([]string, 0)
 	for line := range strings.SplitSeq(result, "\n") {
-		dirs = append(dirs, strings.Split(line, "| ")[1])
+		// extract the path portion
+		line = strings.Split(line, DELIMITER+" ")[1]
+		// clean from single quotes
+		line = strings.ReplaceAll(line, "'", "")
+
+		dirs = append(dirs, line)
 	}
+
 	return h.DeleteMultipleCommands("directory", dirs)
 }
 
