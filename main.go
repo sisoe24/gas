@@ -91,22 +91,20 @@ func main() {
 	var (
 		// UTILS
 		flagVerbose = flag.Bool("v", false, "Show execution commands")
-		flagPathDB  = flag.Bool("db", false, "Show database path")
+		flagPathDB  = flag.Bool("db-path", false, "Show database table name")
+		flagTableDB = flag.Bool("db-table", false, "Show database path")
 		flagLabel   = flag.String("label", "", "Optional label for commands (example: -label mycmd)")
 
 		// RUN COMMANDS
-		actionAdd     = flag.String("add", "", "Add command to history without executing (example: -add='echo hi')")
-		actionRun     = flag.String("run", "", "Execute a command (example: -run='ls -la')")
-		actionPick    = flag.Bool("pick", false, "Pick and execute a command from current directory")
-		actionPickAll = flag.Bool("pick-all", false, "Pick and execute a command from full history")
-		actionEdit    = flag.Bool("edit", false, "Edit a selected command")
-		actionLast    = flag.Bool("last", false, "Show last command in current directory")
+		actionAdd       = flag.String("add", "", "Add command to history without executing (example: -add='echo hi')")
+		actionRun       = flag.String("run", "", "Execute a command (example: -run='ls -la')")
+		actionBrowse    = flag.Bool("browse", false, "Browse and manage commands from current directory")
+		actionBrowseAll = flag.Bool("browse-all", false, "Browse and manage commands from all directories")
+		actionShowLast  = flag.Bool("last", false, "Show last command in current directory")
 
 		// DELETE COMMANDS
-		actionDeleteAll  = flag.Bool("delete-all-commands", false, "Delete all stored commands")
-		actionDeleteDir  = flag.Bool("delete-directory-commands", false, "Delete all commands from current directory")
-		actionDeleteCmd  = flag.Bool("delete-selected-commands", false, "Select and delete specific commands")
-		actionRemoveDirs = flag.Bool("remove-directories", false, "Select directories to remove from history")
+		actionDeleteAll = flag.Bool("delete-all-commands", false, "Delete all stored commands")
+		actionDeleteDir = flag.Bool("delete-directory-commands", false, "Delete all commands from current directory")
 
 		// COMMAND OPTIONS
 		flagShell = flag.Bool("shell", false, "Use interactive shell ($SHELL -i)")
@@ -147,7 +145,11 @@ func main() {
 		fmt.Println(dbFilePath)
 		os.Exit(0)
 
-	case *actionLast:
+	case *flagTableDB:
+		fmt.Println(DB_TABLE_NAME)
+		os.Exit(0)
+
+	case *actionShowLast:
 		command, err := db.GetDirectoryCommand(cwd)
 		if !handleError(err, "error getting directory command") {
 			return
@@ -181,39 +183,6 @@ func main() {
 			log.Fatalf("error deleting directory from history: %v\n", err)
 		}
 		fmt.Println("History cleaned.")
-		os.Exit(0)
-
-	case *actionEdit:
-		if !fzfExists() {
-			return
-		}
-		_, err := db.EditCommand()
-		if !handleError(err, "error editing command") {
-			return
-		}
-		fmt.Println("Command edited.")
-		os.Exit(0)
-
-	case *actionDeleteCmd:
-		if !fzfExists() {
-			return
-		}
-		err := db.RemoveCommand(cwd)
-		if !handleError(err, "error removing command") {
-			return
-		}
-		fmt.Println("Command removed.")
-		os.Exit(0)
-
-	case *actionRemoveDirs:
-		if !fzfExists() {
-			return
-		}
-		err := db.RemoveDirectoryCommand()
-		if !handleError(err, "error removing directory") {
-			return
-		}
-		fmt.Println("Directory removed.")
 		os.Exit(0)
 
 	case *actionAdd != "":
@@ -250,29 +219,89 @@ func main() {
 		processCommand(*db, record, *flagVerbose)
 		os.Exit(0)
 
-	case *actionPick:
+	case *actionBrowse:
 		if !fzfExists() {
 			return
 		}
-		cmd, err := db.SelectFromDirectory(cwd)
-		if !handleError(err, "error selecting from directory") {
-			return
+		for {
+			cmd, action, err := Browse(db, cwd)
+			if !handleError(err, "error browsing commands") {
+				return
+			}
+
+			handleBrowseAction(db, cmd, action, *flagVerbose)
+
+			// If action was run, exit. For other actions, continue browsing
+			if action == "run" || action == "ctrl-y" {
+				break
+			}
 		}
-		processCommand(*db, cmd, *flagVerbose)
 		os.Exit(0)
 
-	case *actionPickAll:
+	case *actionBrowseAll:
 		if !fzfExists() {
 			return
 		}
-		cmd, err := db.SelectFromHistory()
-		if !handleError(err, "error selecting from history") {
-			return
-		}
-		processCommand(*db, cmd, *flagVerbose)
-		os.Exit(0)
+		for {
+			cmd, action, err := BrowseAll(db)
+			if !handleError(err, "error browsing all commands") {
+				return
+			}
 
+			handleBrowseAction(db, cmd, action, *flagVerbose)
+
+			// If action was run, exit. For other actions, continue browsing
+			if action == "run" || action == "ctrl-y" {
+				break
+			}
+		}
+		os.Exit(0)
 	}
+
+	// case *actionPickAll:
+	// 	if !fzfExists() {
+	// 		return
+	// 	}
+	// 	cmd, err := db.SelectFromHistory()
+	// 	if !handleError(err, "error selecting from history") {
+	// 		return
+	// 	}
+	// 	processCommand(*db, cmd, *flagVerbose)
+	// 	os.Exit(0)
+	// }
+
+	// // case *actionEdit:
+	// // 	if !fzfExists() {
+	// // 		return
+	// // 	}
+	// // 	_, err := db.EditCommand()
+	// // 	if !handleError(err, "error editing command") {
+	// // 		return
+	// // 	}
+	// // 	fmt.Println("Command edited.")
+	// // 	os.Exit(0)
+
+	// // case *actionDeleteCmd:
+	// // 	if !fzfExists() {
+	// // 		return
+	// // 	}
+	// // 	err := db.RemoveCommand(cwd)
+	// // 	if !handleError(err, "error removing command") {
+	// // 		return
+	// // 	}
+	// // 	fmt.Println("Command removed.")
+	// // 	os.Exit(0)
+
+	// // case *actionRemoveDirs:
+	// // 	if !fzfExists() {
+	// // 		return
+	// // 	}
+	// // 	err := db.RemoveDirectoryCommand()
+	// // 	if !handleError(err, "error removing directory") {
+	// // 		return
+	// // 	}
+	// // 	fmt.Println("Directory removed.")
+	// // 	os.Exit(0)
 
 	// when running gas without arguments (args[0] is always the executable)
 	if len(os.Args) > 1 {
@@ -283,6 +312,7 @@ func main() {
 	if !handleError(err, "error getting directory command") {
 		return
 	}
+
 	processCommand(*db, command, *flagVerbose)
 }
 

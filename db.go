@@ -11,7 +11,7 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-var ErrNoCommandFound = errors.New("no command found")
+var ErrNoCommandFound = errors.New("no commands found")
 
 type DatabaseHistory struct {
 	db *sql.DB
@@ -197,7 +197,7 @@ func (h *DatabaseHistory) RemoveDirectoryCommand() error {
 	dirs := make([]string, 0)
 	for line := range strings.SplitSeq(result, "\n") {
 		// extract the path portion
-		line = strings.Split(line, DELIMITER+" ")[1]
+		line = strings.Split(line, DELIMITER_VERTICAL+" ")[1]
 		// clean from single quotes
 		line = strings.ReplaceAll(line, "'", "")
 
@@ -207,52 +207,7 @@ func (h *DatabaseHistory) RemoveDirectoryCommand() error {
 	return h.DeleteMultipleCommands("directory", dirs)
 }
 
-func (h *DatabaseHistory) RemoveCommand(cwd string) error {
-	commands, err := h.GetCommands(`
-		SELECT * FROM history WHERE directory = ? ORDER BY timestamp DESC`, cwd,
-	)
-	if err != nil {
-		return err
-	}
-
-	selectedCommands, err := selectCommands(commands, "Remove Commands")
-	if err != nil {
-		return err
-	}
-
-	commandsId := make([]string, 0)
-	for _, command := range selectedCommands {
-		commandsId = append(commandsId, command.ID)
-	}
-
-	return h.DeleteMultipleCommands("id", commandsId)
-}
-
-func (h *DatabaseHistory) SelectFromHistory() (TaskCommand, error) {
-	commands, err := h.GetCommands("SELECT * FROM history ORDER BY timestamp DESC")
-	if err != nil {
-		return TaskCommand{}, err
-	}
-	return selectCommand(commands, "History")
-}
-
-func (h *DatabaseHistory) SelectFromDirectory(cwd string) (TaskCommand, error) {
-	commands, err := h.GetCommands(`
-		SELECT * FROM history WHERE directory = ? ORDER BY timestamp DESC
-	`, cwd)
-	if err != nil {
-		return TaskCommand{}, err
-	}
-	return selectCommand(commands, "Current Directory")
-
-}
-
-func (h *DatabaseHistory) EditCommand() (TaskCommand, error) {
-	command, err := h.SelectFromHistory()
-	if err != nil {
-		return TaskCommand{}, err
-	}
-
+func (h *DatabaseHistory) EditCommand(command TaskCommand) (TaskCommand, error) {
 	newCommand, err := command.Edit()
 	if err != nil {
 		return TaskCommand{}, err
