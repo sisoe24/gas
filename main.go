@@ -91,26 +91,26 @@ func main() {
 	var (
 		// UTILS
 		flagVerbose = flag.Bool("v", false, "Show execution commands")
-		flagLabel   = flag.String("label", "", "Optional label for commands (example: -label mycmd)")
 		flagPathDB  = flag.Bool("db", false, "Show database path")
+		flagLabel   = flag.String("label", "", "Optional label for commands (example: -label mycmd)")
 
 		// RUN COMMANDS
-		actionRun     = flag.String("run", "", "Execute a command (example: -run='ls -la')")
 		actionAdd     = flag.String("add", "", "Add command to history without executing (example: -add='echo hi')")
-		actionSelect  = flag.Bool("select", false, "Select and execute a command from current directory")
-		actionHistory = flag.Bool("history", false, "Select and execute a command from full history")
+		actionRun     = flag.String("run", "", "Execute a command (example: -run='ls -la')")
+		actionPick    = flag.Bool("pick", false, "Pick and execute a command from current directory")
+		actionPickAll = flag.Bool("pick-all", false, "Pick and execute a command from full history")
 		actionEdit    = flag.Bool("edit", false, "Edit a selected command")
 		actionLast    = flag.Bool("last", false, "Show last command in current directory")
 
-		// DELETE COMMANDS (simplified and consistent naming)
-		actionDeleteAll  = flag.Bool("delete-all", false, "Delete all stored commands from entire history")
-		actionDeleteDir  = flag.Bool("delete-dir", false, "Delete all commands from current directory")
-		actionDeleteCmd  = flag.Bool("delete-cmd", false, "Select and delete specific commands from current directory")
-		actionDeleteDirs = flag.Bool("delete-dirs", false, "Select directories and delete all their commands")
+		// DELETE COMMANDS
+		actionDeleteAll  = flag.Bool("delete-all-commands", false, "Delete all stored commands")
+		actionDeleteDir  = flag.Bool("delete-directory-commands", false, "Delete all commands from current directory")
+		actionDeleteCmd  = flag.Bool("delete-selected-commands", false, "Select and delete specific commands")
+		actionRemoveDirs = flag.Bool("remove-directories", false, "Select directories to remove from history")
 
 		// COMMAND OPTIONS
-		flagInteractive = flag.Bool("int", false, "Use interactive shell ($SHELL -i)")
-		flagEnv         = flag.String("env", "", "Save environment variables for the command (example: -env FOO=bar)")
+		flagShell = flag.Bool("shell", false, "Use interactive shell ($SHELL -i)")
+		flagEnv   = flag.String("env", "", "Save environment variables for the command (example: -env FOO=bar)")
 	)
 
 	flag.Usage = usage
@@ -156,6 +156,7 @@ func main() {
 		os.Exit(0)
 
 	case *actionDeleteAll:
+		fmt.Println("This will clear the entire history.")
 		if !requestConfirmation() {
 			fmt.Println("Abort")
 			os.Exit(0)
@@ -169,6 +170,7 @@ func main() {
 		os.Exit(0)
 
 	case *actionDeleteDir:
+		fmt.Println("This will clear all the commands for the current directory.")
 		if !requestConfirmation() {
 			fmt.Println("Abort")
 			os.Exit(0)
@@ -203,7 +205,7 @@ func main() {
 		fmt.Println("Command removed.")
 		os.Exit(0)
 
-	case *actionDeleteDirs:
+	case *actionRemoveDirs:
 		if !fzfExists() {
 			return
 		}
@@ -220,7 +222,7 @@ func main() {
 			*actionAdd+flagArgs,
 			*flagLabel,
 			*flagEnv,
-			*flagInteractive,
+			*flagShell,
 		)
 		record, err := db.UpsertCommand(cmd)
 		if err != nil {
@@ -237,7 +239,7 @@ func main() {
 				*actionRun+flagArgs,
 				*flagLabel,
 				*flagEnv,
-				*flagInteractive,
+				*flagShell,
 			)
 			record, err = db.UpsertCommand(cmd)
 			if err != nil {
@@ -248,7 +250,7 @@ func main() {
 		processCommand(*db, record, *flagVerbose)
 		os.Exit(0)
 
-	case *actionSelect:
+	case *actionPick:
 		if !fzfExists() {
 			return
 		}
@@ -259,7 +261,7 @@ func main() {
 		processCommand(*db, cmd, *flagVerbose)
 		os.Exit(0)
 
-	case *actionHistory:
+	case *actionPickAll:
 		if !fzfExists() {
 			return
 		}
