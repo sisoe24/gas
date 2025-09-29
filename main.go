@@ -90,14 +90,14 @@ func fzfExists() bool {
 func main() {
 	var (
 		// UTILS
-		flagVerbose = flag.Bool("v", false, "Show execution commands")
 		flagPathDB  = flag.Bool("db-path", false, "Show database table name")
+		flagVerbose = flag.Bool("v", false, "Show execution commands")
 		flagTableDB = flag.Bool("db-table", false, "Show database path")
-		flagLabel   = flag.String("label", "", "Optional label for commands (example: -label mycmd)")
 
 		// RUN COMMANDS
 		actionAdd       = flag.String("add", "", "Add command to history without executing (example: -add='echo hi')")
 		actionRun       = flag.String("run", "", "Execute a command (example: -run='ls -la')")
+		flagLabel       = flag.String("label", "", "Optional label for commands (example: -label mycmd)")
 		actionBrowse    = flag.Bool("browse", false, "Browse and manage commands from current directory")
 		actionBrowseAll = flag.Bool("browse-all", false, "Browse and manage commands from all directories")
 		actionShowLast  = flag.Bool("last", false, "Show last command in current directory")
@@ -107,8 +107,8 @@ func main() {
 		actionDeleteDir = flag.Bool("delete-directory-commands", false, "Delete all commands from current directory")
 
 		// COMMAND OPTIONS
-		flagShell = flag.Bool("shell", false, "Use interactive shell ($SHELL -i)")
 		flagEnv   = flag.String("env", "", "Save environment variables for the command (example: -env FOO=bar)")
+		flagShell = flag.Bool("shell", false, "Use interactive shell ($SHELL -i)")
 	)
 
 	flag.Usage = usage
@@ -258,51 +258,6 @@ func main() {
 		os.Exit(0)
 	}
 
-	// case *actionPickAll:
-	// 	if !fzfExists() {
-	// 		return
-	// 	}
-	// 	cmd, err := db.SelectFromHistory()
-	// 	if !handleError(err, "error selecting from history") {
-	// 		return
-	// 	}
-	// 	processCommand(*db, cmd, *flagVerbose)
-	// 	os.Exit(0)
-	// }
-
-	// // case *actionEdit:
-	// // 	if !fzfExists() {
-	// // 		return
-	// // 	}
-	// // 	_, err := db.EditCommand()
-	// // 	if !handleError(err, "error editing command") {
-	// // 		return
-	// // 	}
-	// // 	fmt.Println("Command edited.")
-	// // 	os.Exit(0)
-
-	// // case *actionDeleteCmd:
-	// // 	if !fzfExists() {
-	// // 		return
-	// // 	}
-	// // 	err := db.RemoveCommand(cwd)
-	// // 	if !handleError(err, "error removing command") {
-	// // 		return
-	// // 	}
-	// // 	fmt.Println("Command removed.")
-	// // 	os.Exit(0)
-
-	// // case *actionRemoveDirs:
-	// // 	if !fzfExists() {
-	// // 		return
-	// // 	}
-	// // 	err := db.RemoveDirectoryCommand()
-	// // 	if !handleError(err, "error removing directory") {
-	// // 		return
-	// // 	}
-	// // 	fmt.Println("Directory removed.")
-	// // 	os.Exit(0)
-
 	// when running gas without arguments (args[0] is always the executable)
 	if len(os.Args) > 1 {
 		return
@@ -314,11 +269,4 @@ func main() {
 	}
 
 	processCommand(*db, command, *flagVerbose)
-}
-
-func usage() {
-	fmt.Fprintln(os.Stdout, `
-	# TODO ADD USAGE
-  `)
-	flag.PrintDefaults()
 }

@@ -30,7 +30,7 @@ Optional but recommended:
 **Run a command and remember it:**
 ```bash
 gas -run "npm test"
-``****`
+```
 
 **Re-run the last command in this directory:**
 ```bash
@@ -45,8 +45,8 @@ gas -run test-all  # runs from any directory
 
 **Browse and pick from your history:**
 ```bash
-gas -select    # commands from current directory
-gas -history   # commands from all directories
+gas -browse        # commands from current directory
+gas -browse-all    # commands from all directories
 ```
 
 ## Examples
@@ -60,11 +60,14 @@ gas -run "make build && make test" -label "build-test"
 # Run a script with specific environment variables
 gas -run ./deploy.sh -env "ENV=staging" -label "deploy-staging"
 
-# Run with interactive shell (loads your .bashrc|.zshrc, etc..)
-gas -run myfunction -int
+# Run with interactive shell (loads your .bashrc/.zshrc, etc.)
+gas -run myfunction -shell
 
 # Just run a one-off command
 gas -run "find . -name '*.go' | xargs wc -l"
+
+# Add a command without running it
+gas -add "echo 'hello world'" -label "greet"
 
 # Later, just type gas to repeat the last command
 gas
@@ -73,11 +76,23 @@ gas
 ## Other useful commands
 
 ```bash
-gas -last              # show info about the last command
-gas -edit              # edit a command in your $EDITOR
-gas -clear-dir         # delete command history for current directory
-gas -db-path           # show where the history database is stored
+gas -last                        # show info about the last command
+gas -delete-directory-commands   # delete command history for current directory
+gas -delete-all-commands         # delete all command history
+gas -db-path                     # show where the history database is stored
+gas -db-table                    # show database table name
 ```
+
+## Interactive Browser
+
+When using `-browse` or `-browse-all`, you get an interactive fzf interface with these keyboard shortcuts:
+
+- **ENTER** - Run the selected command
+- **CTRL+D** - Delete the selected command
+- **CTRL+E** - Edit the selected command
+- **CTRL+Y** - Copy command to clipboard
+- **F1** - Show help
+- **ESC** - Cancel and exit
 
 ## Environment Variables
 
@@ -87,11 +102,11 @@ gas -db-path           # show where the history database is stored
    > [!TIP]
    > Powershell: `$env:GAS_SHELL=(Get-Process -Id $PID).path`
 
-2. **`EDITOR`** or `GAS_EDITOR`
-   - Required to open new files in your default text editor. For Unix-like systems, `SHELL` is typically set automatically. On Windows, set `GAS_SHELL` to your preferred editor.
+2. **`EDITOR` or `GAS_EDITOR`**
+   - Required to open files in your default text editor for editing commands. For Unix-like systems, `EDITOR` is typically set automatically. On Windows, set `GAS_EDITOR` to your preferred editor.
 
-3. **`GAS_HISTORY_PATH`**  
-   - Overrides the default history file path specified in the config file.
+3. **`GAS_DB_PATH`**  
+   - Overrides the default database file path (`~/.config/gas/gas.sqlite`).
 
 4. **`GAS_FZF_PREVIEW_CMD`**  
    - Custom preview command for fzf when browsing command history. The command data is passed as base64-encoded string to handle multiline content.
@@ -99,13 +114,7 @@ gas -db-path           # show where the history database is stored
    - If `bat` exists: `echo {2} | base64 -d | bat --language=yaml --color=always`
    
    > [!TIP]
-   > Powershell: `$env:GAS_FZF_PREVIEW_CMD=(powershell -Command "[System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String('{2}'))")`
-   > or use WSL: `wsl echo {2} | wsl base64 -d`
-
-5. **`GAS_SCRIPT_PREVIEW_CMD`**  
-   - Custom preview command for fzf when browsing temporary files.
-   - Default: `cat {2}`
-   - If `bat` exists: `bat {2} --color=always`
+   > Powershell: `$env:GAS_FZF_PREVIEW_CMD="powershell -Command '[System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String(''{2}''))'"` or use WSL: `wsl echo {2} | wsl base64 -d`
 
 ## Contributing
 
