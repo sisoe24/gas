@@ -1,12 +1,19 @@
 # gas
 
-A simple command runner that remembers what you've done before. Think of it like shell history, but smarter and tied to your current directory.
+A smart command runner with directory-scoped history by default.
 
 ## What it does
 
-`gas` helps you run commands and scripts without having to remember the exact syntax every time. It stores what you've run before, so you can just type `gas` to re-run your last command, or give commands labels to run them from anywhere.
+`gas` helps you run commands and scripts without having to remember the exact syntax every time. By default, it stores and reuses commands for the current directory. If you add a `-label`, you can run that command from any directory.
 
 It's particularly handy when you're jumping between different projects that all have their own build commands, test runners, or scripts.
+
+## Core behavior
+
+- `gas` (no flags): runs the last command saved for the current directory only.
+- `gas -run "<command>"`: runs and saves that command for the current directory.
+- `gas -run <label>`: resolves a labeled command and can run it from any directory.
+  - If the same label exists in multiple directories, `gas` prefers the one from your current directory.
 
 ## Features
 
@@ -32,7 +39,7 @@ Optional but recommended:
 gas -run "npm test"
 ```
 
-**Re-run the last command in this directory:**
+**Re-run the last command in this directory only:**
 ```bash
 gas
 ```
@@ -40,7 +47,7 @@ gas
 **Give a command a label so you can run it from anywhere:**
 ```bash
 gas -run "go test ./..." -label "test-all"
-gas -run test-all  # runs from any directory
+gas -run test-all  # labeled command; works from any directory
 ```
 
 **Browse and pick from your history:**
